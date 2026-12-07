@@ -3,3 +3,6 @@ export * from './source.js'
 export * from './playlist.js'
 export * from './video-card.js'
 export * from './native.js'
+
+export * from './image-model.js';
+export * from './image-dom.js';

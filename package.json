@@ -13,7 +13,8 @@
     "styles",
     "src",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -31,7 +32,9 @@
     "./styles.css": "./styles/index.css",
     "./video-embed.css": "./styles/video-embed.css",
     "./video-playlist.css": "./styles/video-playlist.css",
-    "./video-card.css": "./styles/video-card.css"
+    "./video-card.css": "./styles/video-card.css",
+    "./image-color-reveal.css": "./styles/image-color-reveal.css",
+    "./expanding-gallery.css": "./styles/expanding-gallery.css"
   },
   "sideEffects": [
     "**/*.css"
@@ -46,9 +49,13 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "test:browser": "playwright test",
+    "serve": "vite --host 127.0.0.1 --port 5174 --strictPort"
   },
   "devDependencies": {
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@playwright/test": "1.65.0",
+    "vite": "8.3.6"
   }
 }

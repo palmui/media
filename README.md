@@ -29,3 +29,7 @@ npm install --ignore-scripts --legacy-peer-deps
 npm test
 npm pack
 ```
+
+### Interactive image panels
+
+`mountImageColorReveal(host, options)` provides the two-layer color reveal with pointer modality, keyboard pinning, controlled/uncontrolled state and image fallback. `mountExpandingGallery(host, options)` owns keyed expandable panels, keyboard navigation, controlled selection, stale image-error protection and cleanup. Both expose `update`, `getSnapshot`, `focus`, and `destroy`, preserve caller-owned DOM and render text literally. Shared helpers include `imageRevealLabel`, `imagePreviewPointer`, `resolveImageSource`, `expandedGalleryId`, `validateGalleryItems`, and `galleryFocusIndex`. Import the media styles or the individual CSS modules. The caller owns image sources and must revoke its own object URLs.
