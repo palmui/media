@@ -1,6 +1,6 @@
 # Third-party notices
 
-Play, loader and movie glyph geometry from [Tabler Icons v3.51.0](https://github.com/tabler/tabler-icons/tree/v3.51.0). The lazy player integration uses the separately installed [Plyr](https://github.com/sampotts/plyr) package and its own license.
+Play, loader, movie, clock, eye and close glyph geometry from [Tabler Icons v3.51.0](https://github.com/tabler/tabler-icons/tree/v3.51.0). The lazy player integration uses the separately installed [Plyr](https://github.com/sampotts/plyr) package and its own license.
 
 MIT License
 

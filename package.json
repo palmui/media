@@ -1,7 +1,7 @@
 {
   "name": "@palmui/media",
   "version": "0.1.0",
-  "description": "Framework-independent Palm UI video models, player, VideoEmbed and VideoPlaylist bindings",
+  "description": "Framework-independent Palm UI video models, player, VideoEmbed, VideoPlaylist and VideoCard bindings",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -47,6 +47,11 @@
       "types": "./dist/playlist-dom.d.ts",
       "import": "./dist/playlist-dom.js",
       "default": "./dist/playlist-dom.js"
+    },
+    "./card": {
+      "types": "./dist/video-card-dom.d.ts",
+      "import": "./dist/video-card-dom.js",
+      "default": "./dist/video-card-dom.js"
     }
   },
   "sideEffects": [
@@ -72,6 +77,7 @@
     "@playwright/test": "1.65.0"
   },
   "dependencies": {
-    "plyr": "3.8.5"
+    "plyr": "3.8.5",
+    "@palmui/modal": "^0.1.0"
   }
 }

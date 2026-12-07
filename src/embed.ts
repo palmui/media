@@ -6,6 +6,8 @@ import type { VideoEmbedProps, VideoEmbedProvider } from './types.js'
 export interface VideoEmbedOptions extends VideoEmbedProps {
   active?: boolean
   onActiveChange?: (active: boolean) => void
+  /** Return false to delegate user activation to an external playback surface. */
+  onRequestPlay?: (event: { provider: VideoEmbedProvider; src: string }) => boolean | void
   onPlay?: (event: { provider: VideoEmbedProvider; src: string }) => void
 }
 export interface VideoEmbedBinding {
@@ -200,6 +202,8 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
     if (destroyed || !source || active) return
     trigger?.focus({ preventScroll: true })
     const event = { provider: source.provider, src: options.src }
+    const currentOptions = options
+    if (currentOptions.onRequestPlay?.(event) === false || destroyed || options !== currentOptions || active) return
     const onActiveChange = options.onActiveChange
     const onPlay = options.onPlay
     setActive(true)

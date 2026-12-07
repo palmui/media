@@ -18,14 +18,14 @@ Source resolution supports recognized YouTube and Vimeo URLs and native video fi
 
 Import `@palmui/tokens/palm.css`, `@palmui/styles/index.css`, and `@palmui/media/styles.css` (or individual media CSS modules). Style dependencies are peers. No Vue runtime is required. Plyr and its CSS are loaded only upon activation in Plyr mode (use a bundler that handles CSS imports).
 
-**Scope:** native VideoEmbed, VideoPlaylist and the shared lazy Plyr/player lifecycle are available. VideoCard DOM rendering, Vue adapters and gallery integration remain subsequent work. Full cross-renderer visual parity is not yet verified.
+**Scope:** native VideoEmbed, VideoPlaylist, VideoCard and the shared lazy Plyr/player lifecycle are available. Vue adapters and gallery integration remain subsequent work. Full cross-renderer visual parity is not yet verified.
 
 ## Development
 
-Until registry publication, use pinned source or locally packed archives. For independent model tests (no style peers needed):
+Until registry publication, use pinned source or locally packed archives. Install the matching source archives of core, tokens, styles and modal before building (see the pinned dependencies in CI):
 
 ```sh
-npm install --ignore-scripts --legacy-peer-deps
+npm install --ignore-scripts --legacy-peer-deps /path/to/palmui-core-0.1.0.tgz /path/to/palmui-tokens-0.1.0.tgz /path/to/palmui-styles-0.1.0.tgz /path/to/palmui-modal-0.1.0.tgz
 npm test
 npm pack
 ```
@@ -73,3 +73,21 @@ const playlist = mountVideoPlaylist(host, {
 With a modelValue the application owns selection; onChange proposes a new ID and the selected row changes only when the application updates the model. Otherwise selection is local, initialized from defaultValue. Missing selections fall back to the first item; an empty list has no player. Item IDs must be unique. Switching the selected ID destroys playback and shows the new cover; updates to an unchanged item preserve its active player unless the source/provider/mode changes. Keyed buttons retain focus during updates and reordering. The selected row is revealed within the list, including on resize, without scrolling the surrounding document. Images use the same thumbnail precedence, duration badges and Tabler glyphs as the gallery. No caller-owned markup is removed on teardown.
 
 Browser tests use the pinned public token and style packages installed by CI. For local browser tests install matching source archives of both peers before running the browser suite.
+
+## Native VideoCard
+
+```ts
+import '@palmui/modal/styles.css'
+import { mountVideoCard } from '@palmui/media'
+
+const card = mountVideoCard(host, {
+  title: 'Spring',
+  src: '/spring.mp4',
+  duration: 'PT7M44S',
+  variant: 'feature',
+  playback: 'dialog',
+})
+// card.play(); card.stop(); card.update(nextOptions); card.destroy()
+```
+
+All seven card variants, vertical/horizontal layouts and both playback surfaces reuse the original CSS, the shared VideoEmbed and the independent Modal controller. The aliases outline/editorial resolve to feature/poster. A source-less card renders as a link for a valid HTTP(S), relative, mailto or tel destination, or a button otherwise. Invalid video sources display unavailable status without a playback action. Source/provider/mode/playback changes reset playback. Other updates preserve an active player. Card links and labels are assigned through DOM APIs, not HTML interpolation. The optional VideoEmbed onRequestPlay hook can veto a user activation so a composite card can delegate playback without briefly starting a second player.
