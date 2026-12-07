@@ -16,9 +16,9 @@ if (source) {
 
 Source resolution supports recognized YouTube and Vimeo URLs and native video files, with explicit provider selection for extensionless or blob file URLs. YouTube embeds use the no-cookie host. Playlist helpers preserve the current selected-ID fallback and thumbnail precedence. The card helper retains the legacy outline/editorial aliases.
 
-Import `@palmui/tokens/palm.css`, `@palmui/styles/index.css`, and `@palmui/media/styles.css` (or individual media CSS modules). Style dependencies are peers. No Vue, Plyr or other runtime dependency is loaded by the current JavaScript modules.
+Import `@palmui/tokens/palm.css`, `@palmui/styles/index.css`, and `@palmui/media/styles.css` (or individual media CSS modules). Style dependencies are peers. No Vue runtime is required. Plyr and its CSS are loaded only upon activation in Plyr mode (use a bundler that handles CSS imports).
 
-**Scope:** native player creation and teardown are extracted, not the complete VideoEmbed cover, VideoPlaylist or VideoCard DOM renderers. Plyr and its lazy SDK lifecycle, full native rendering, Vue adapters and gallery integration are subsequent work. Browser behavior and visual parity must be verified during integration.
+**Scope:** native VideoEmbed and the shared lazy Plyr/player lifecycle are now available. VideoPlaylist and VideoCard DOM renderers, Vue adapters and gallery integration remain subsequent work. Full cross-renderer visual parity is not yet verified.
 
 ## Development
 
@@ -29,3 +29,25 @@ npm install --ignore-scripts --legacy-peer-deps
 npm test
 npm pack
 ```
+
+## Native VideoEmbed and player
+
+```ts
+import { mountVideoEmbed } from '@palmui/media'
+import '@palmui/media/styles.css'
+
+const embed = mountVideoEmbed(host, {
+  src: 'https://youtu.be/jNQXAC9IVRw',
+  title: 'Me at the zoo',
+  mode: 'plyr',
+  showTitle: true,
+  onPlay: console.log,
+})
+// embed.update({ ...nextOptions }) // replace options, no user event
+// embed.setActive(false) // stop and restore the cover
+// embed.destroy()
+```
+
+Source/provider/mode changes reset playback; supplying an explicit active value in an update overrides that reset. Title, ratio and labels update without rebuilding the active player. User activation emits onActiveChange(true) and onPlay; programmatic operations are silent. Autoplay is a request, subject to browser policy. The binding owns only its figure. Player creation, SDK loading, timeout/fallback and teardown are also exposed through mountVideoPlayer. Provider SDK requests share a document-scoped load and are abandoned when the last consumer cancels.
+
+Browser tests: `npx playwright install chromium && npm run test:browser` after building the package.

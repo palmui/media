@@ -1,0 +1,158 @@
+import type Plyr from 'plyr'
+import { createNativeVideoPlayer } from './native.js'
+import { resolveVideoSource, type VideoSource } from './source.js'
+import type { VideoEmbedMode, VideoEmbedRatio } from './types.js'
+
+export type VideoPlayerResult = 'native' | 'plyr' | 'disposed' | 'unavailable'
+export type PlyrRuntime = typeof import('./plyr-runtime.js')
+export interface VideoPlayerOptions {
+  readonly source: VideoSource
+  readonly title: string
+  readonly mode?: VideoEmbedMode
+  readonly ratio?: VideoEmbedRatio
+  /** Optional runtime injection for bundlers and deterministic integration tests. */
+  readonly loadPlyr?: () => Promise<PlyrRuntime>
+  readonly startupTimeoutMs?: number
+}
+export interface VideoPlayerBinding {
+  readonly element: HTMLElement
+  readonly ready: Promise<VideoPlayerResult>
+  setTitle(title: string): void
+  setRatio(ratio: VideoEmbedRatio): void
+  focus(): void
+  destroy(): void
+}
+
+/** Own a dedicated player subtree. Never replace the caller's other children. */
+export function mountVideoPlayer(host: HTMLElement, options: VideoPlayerOptions): VideoPlayerBinding {
+  const source = resolveVideoSource(options.source.src, options.source.provider)
+  if (!source || source.provider !== options.source.provider) throw new TypeError('Invalid video source')
+  const document = host.ownerDocument
+  const scope = document.createElement('div')
+  scope.className = 'palm-ui-video-embed__player'
+  scope.tabIndex = -1
+  let title = options.title
+  let ratio = options.ratio ?? '16:9'
+  const mode = options.mode ?? 'native'
+  const timeout = options.startupTimeoutMs ?? 8000
+  if (!Number.isFinite(timeout) || timeout <= 0 || timeout > 2147483647) throw new RangeError('Invalid player startup timeout')
+  scope.setAttribute('aria-label', title)
+  scope.inert = mode === 'plyr'
+  host.append(scope)
+  const abort = new AbortController()
+  let player: Plyr | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let disposed = false
+  let result: VideoPlayerResult | undefined
+  let resolve!: (value: VideoPlayerResult) => void
+  const ready = new Promise<VideoPlayerResult>(done => { resolve = done })
+
+  function settle(value: VideoPlayerResult) {
+    if (result !== undefined) return
+    result = value
+    clearTimeout(timer)
+    abort.abort()
+    scope.inert = false
+    resolve(value)
+  }
+
+  function clearPlayer() {
+    // Capture before the third-party destroy call: it may replace DOM asynchronously.
+    const videos = Array.from(scope.querySelectorAll('video'))
+    const previous = player
+    player = undefined
+    try { previous?.destroy() }
+    catch { /* The owned subtree is still released below. */ }
+    for (const video of videos) {
+      try {
+        video.pause()
+        video.removeAttribute('src')
+        video.load()
+      } catch { /* Detached or unavailable media implementations. */ }
+    }
+    scope.replaceChildren()
+  }
+
+  function applyTitle() {
+    scope.setAttribute('aria-label', title)
+    scope.querySelector('iframe')?.setAttribute('title', title)
+    scope.querySelector('video')?.setAttribute('aria-label', title)
+  }
+  function showNative() {
+    if (disposed || result !== undefined) return
+    clearPlayer()
+    try {
+      scope.append(createNativeVideoPlayer(document, source!, title))
+      settle('native')
+    } catch { settle('unavailable') }
+  }
+
+  async function startPlyr() {
+    try {
+      const runtime = await (options.loadPlyr ?? (() => import('./plyr-runtime.js')))()
+      if (disposed || result !== undefined) return
+      const supported = source!.provider === 'file' || await runtime.loadProviderSdk(source!.provider, document, abort.signal)
+      if (disposed || result !== undefined) return
+      if (!supported) { showNative(); return }
+      const target = source!.provider === 'file'
+        ? createNativeVideoPlayer(document, source!, title)
+        : document.createElement('div')
+      if (source!.provider !== 'file') {
+        const url = new URL(source!.src)
+        target.dataset.plyrProvider = source!.provider
+        target.dataset.plyrEmbedId = url.pathname.split('/').pop()!
+        const hash = url.searchParams.get('h')
+        if (hash) target.dataset.plyrEmbedHash = hash
+      }
+      scope.append(target)
+      const config: Plyr.Options & { title: string } = {
+        title, ratio, autoplay: true, autopause: false,
+        controls: ['play-large', 'play', 'progress', 'current-time', 'mute', 'volume', 'captions', 'fullscreen'],
+        youtube: { noCookie: true },
+        vimeo: { referrerPolicy: 'strict-origin-when-cross-origin' },
+      }
+      const instance = new runtime.Plyr(target, config)
+      player = instance
+      const reveal = () => { if (!disposed && player === instance) { applyTitle(); settle('plyr') } }
+      instance.once('playing', reveal)
+      instance.once('error', reveal)
+      instance.once('ready', () => { if (!disposed && player === instance) applyTitle() })
+    } catch {
+      if (!disposed && result === undefined) showNative()
+    }
+  }
+
+  if (mode === 'native') showNative()
+  else {
+    timer = setTimeout(() => {
+      if (player) settle('plyr')
+      else showNative()
+    }, timeout)
+    void startPlyr()
+  }
+
+  return {
+    element: scope,
+    ready,
+    setTitle(value) { if (!disposed) { title = value; applyTitle() } },
+    setRatio(value) {
+      if (disposed) return
+      ratio = value
+      if (player) player.ratio = value
+    },
+    focus() {
+      if (disposed || scope.inert) return
+      const target = scope.querySelector<HTMLElement>('.plyr__controls button[data-plyr="play"]')
+        ?? scope.querySelector<HTMLElement>('iframe, video') ?? scope
+      target.focus({ preventScroll: true })
+    },
+    destroy() {
+      if (disposed) return
+      disposed = true
+      settle('disposed')
+      abort.abort()
+      try { clearPlayer() }
+      finally { scope.remove() }
+    },
+  }
+}

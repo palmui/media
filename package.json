@@ -1,7 +1,7 @@
 {
   "name": "@palmui/media",
   "version": "0.1.0",
-  "description": "Framework-independent Palm UI video contracts, presentation models and native player binding",
+  "description": "Framework-independent Palm UI video contracts, presentation models and native player/VideoEmbed bindings",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -13,7 +13,8 @@
     "styles",
     "src",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -31,7 +32,17 @@
     "./styles.css": "./styles/index.css",
     "./video-embed.css": "./styles/video-embed.css",
     "./video-playlist.css": "./styles/video-playlist.css",
-    "./video-card.css": "./styles/video-card.css"
+    "./video-card.css": "./styles/video-card.css",
+    "./player": {
+      "types": "./dist/player.d.ts",
+      "import": "./dist/player.js",
+      "default": "./dist/player.js"
+    },
+    "./embed": {
+      "types": "./dist/embed.d.ts",
+      "import": "./dist/embed.js",
+      "default": "./dist/embed.js"
+    }
   },
   "sideEffects": [
     "**/*.css"
@@ -46,9 +57,16 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "test:browser": "playwright test",
+    "serve": "vite --host 127.0.0.1 --port 5174 --strictPort"
   },
   "devDependencies": {
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vite": "8.3.6",
+    "@playwright/test": "1.65.0"
+  },
+  "dependencies": {
+    "plyr": "3.8.5"
   }
 }
