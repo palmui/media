@@ -1,3 +1,6 @@
 @import './video-embed.css';
 @import './video-playlist.css';
 @import './video-card.css';
+
+@import './image-color-reveal.css';
+@import './expanding-gallery.css';

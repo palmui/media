@@ -56,7 +56,10 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
   function createRoot() {
     const element = node(model.tag, '')
     element.addEventListener('click', event => {
-      if (!destroyed && root === element && !model.hasSource) options.onClick?.(event)
+      const view = document.defaultView
+      if (!destroyed && root === element && !model.hasSource && view && event instanceof view.MouseEvent) {
+        options.onClick?.(event)
+      }
     })
     return element
   }

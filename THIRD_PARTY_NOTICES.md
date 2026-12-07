@@ -2,6 +2,8 @@
 
 Play, loader, movie, clock, eye and close glyph geometry from [Tabler Icons v3.51.0](https://github.com/tabler/tabler-icons/tree/v3.51.0). The lazy player integration uses the separately installed [Plyr](https://github.com/sampotts/plyr) package and its own license.
 
+The image fallback photo-off SVG also uses Tabler Icons v3.51.0, Copyright (c) Paweł Kuna, MIT. Source: https://github.com/tabler/tabler-icons/blob/v3.51.0/icons/outline/photo-off.svg .
+
 MIT License
 
 Copyright (c) 2020-2026 Paweł Kuna

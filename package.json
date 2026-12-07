@@ -1,7 +1,7 @@
 {
   "name": "@palmui/media",
   "version": "0.1.0",
-  "description": "Framework-independent Palm UI video models, player, VideoEmbed, VideoPlaylist and VideoCard bindings",
+  "description": "Framework-independent Palm UI video and image models and native renderers",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -52,7 +52,9 @@
       "types": "./dist/video-card-dom.d.ts",
       "import": "./dist/video-card-dom.js",
       "default": "./dist/video-card-dom.js"
-    }
+    },
+    "./image-color-reveal.css": "./styles/image-color-reveal.css",
+    "./expanding-gallery.css": "./styles/expanding-gallery.css"
   },
   "sideEffects": [
     "**/*.css"

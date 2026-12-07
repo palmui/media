@@ -1,6 +1,6 @@
 # Palm UI Media
 
-Framework-independent video contracts, URL normalization, playlist/card presentation helpers and native player lifecycle for VideoEmbed, VideoPlaylist and VideoCard.
+Framework-independent video and image models and native bindings for VideoEmbed, VideoPlaylist, VideoCard, ImageColorReveal and ExpandingGallery.
 
 This is the initial extraction from [palmui/palmui.github.io@755c8e0](https://github.com/palmui/palmui.github.io/tree/755c8e010cea23573cde6e5c3e07320a0f5076a4). The component CSS is preserved byte-for-byte. The existing gallery and Vue components are unchanged in this step.
 
@@ -25,7 +25,7 @@ Import `@palmui/tokens/palm.css`, `@palmui/styles/index.css`, and `@palmui/media
 Until registry publication, use pinned source or locally packed archives. Install the matching source archives of core, tokens, styles and modal before building (see the pinned dependencies in CI):
 
 ```sh
-npm install --ignore-scripts --legacy-peer-deps /path/to/palmui-core-0.1.0.tgz /path/to/palmui-tokens-0.1.0.tgz /path/to/palmui-styles-0.1.0.tgz /path/to/palmui-modal-0.1.0.tgz
+npm install --ignore-scripts /path/to/palmui-core-0.1.0.tgz /path/to/palmui-tokens-0.1.0.tgz /path/to/palmui-styles-0.1.0.tgz /path/to/palmui-modal-0.1.0.tgz
 npm test
 npm pack
 ```
@@ -91,3 +91,7 @@ const card = mountVideoCard(host, {
 ```
 
 All seven card variants, vertical/horizontal layouts and both playback surfaces reuse the original CSS, the shared VideoEmbed and the independent Modal controller. The aliases outline/editorial resolve to feature/poster. A source-less card renders as a link for a valid HTTP(S), relative, mailto or tel destination, or a button otherwise. Invalid video sources display unavailable status without a playback action. Source/provider/mode/playback changes reset playback. Other updates preserve an active player. Card links and labels are assigned through DOM APIs, not HTML interpolation. The optional VideoEmbed onRequestPlay hook can veto a user activation so a composite card can delegate playback without briefly starting a second player.
+
+## Interactive image panels
+
+`mountImageColorReveal(host, options)` provides the two-layer color reveal with pointer modality, keyboard pinning, controlled/uncontrolled state and image fallback. `mountExpandingGallery(host, options)` owns keyed expandable panels, keyboard navigation, controlled selection, stale image-error protection and cleanup. Both expose `update`, `getSnapshot`, `focus`, and `destroy`, preserve caller-owned DOM and render text literally. Shared helpers include `imageRevealLabel`, `imagePreviewPointer`, `resolveImageSource`, `expandedGalleryId`, `validateGalleryItems`, and `galleryFocusIndex`. Import the media styles or the individual CSS modules. The caller owns image sources and must revoke its own object URLs.
