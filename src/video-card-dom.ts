@@ -108,6 +108,18 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
     })
     return button
   }
+  /** Keep an existing native activation button when only its presentation changes. */
+  function retainAction(previous: HTMLElement | undefined, next: HTMLElement) {
+    const current = previous?.querySelector<HTMLButtonElement>('button[data-media-action]')
+    const replacement = next.querySelector<HTMLButtonElement>('button[data-media-action]')
+    if (!current || !replacement || current.dataset.mediaAction !== replacement.dataset.mediaAction) return
+    for (const attr of Array.from(current.attributes)) {
+      if (!replacement.hasAttribute(attr.name)) current.removeAttribute(attr.name)
+    }
+    for (const attr of Array.from(replacement.attributes)) current.setAttribute(attr.name, attr.value)
+    current.replaceChildren(...replacement.childNodes)
+    replacement.replaceWith(current)
+  }
   function playerOptions(active: boolean, delegated: boolean): VideoEmbedOptions {
     const result: VideoEmbedOptions = { src: options.src ?? '', title: model.title, active }
     if (options.provider !== undefined) result.provider = options.provider
@@ -207,6 +219,7 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
       cover.append(status)
     }
     if (model.duration && (variant === 'embed' || variant === 'poster')) cover.append(badge('__duration'))
+    retainAction(media, cover)
     installMedia(cover)
     mediaKey = key
   }
@@ -276,6 +289,7 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
       actions.append(watch)
       next.append(actions)
     }
+    retainAction(content, next)
     if (content) content.replaceWith(next)
     else if (modal) root.insertBefore(next, modal.element)
     else root.append(next)
@@ -360,7 +374,7 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
           } else if (event.type === 'close') modalPlaceholder(state)
           else if (event.type === 'after-close') {
             const focused = document.activeElement
-            if (state.opener && !state.opener.isConnected && (focused === document.body || focused === null)) {
+            if (state.opener && !state.opener.isConnected && (focused === document.body || focused === document.documentElement || focused === root || focused === null || state.element.contains(focused))) {
               primaryAction().focus({ preventScroll: true })
             }
             state.opener = null
