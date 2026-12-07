@@ -1,0 +1,54 @@
+{
+  "name": "@palmui/media",
+  "version": "0.1.0",
+  "description": "Framework-independent Palm UI video contracts, presentation models and native player binding",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/palmui/media.git"
+  },
+  "files": [
+    "dist",
+    "styles",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./native": {
+      "types": "./dist/native.d.ts",
+      "import": "./dist/native.js",
+      "default": "./dist/native.js"
+    },
+    "./styles.css": "./styles/index.css",
+    "./video-embed.css": "./styles/video-embed.css",
+    "./video-playlist.css": "./styles/video-playlist.css",
+    "./video-card.css": "./styles/video-card.css"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "peerDependencies": {
+    "@palmui/tokens": "^0.1.0",
+    "@palmui/styles": "^0.1.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
