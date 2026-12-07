@@ -1,3 +1,4 @@
+import { mediaGlyph } from './glyphs.js'
 import { mountVideoPlayer, type VideoPlayerBinding } from './player.js'
 import { formatVideoDuration, resolveVideoSource } from './source.js'
 import type { VideoEmbedProps, VideoEmbedProvider } from './types.js'
@@ -17,29 +18,6 @@ export interface VideoEmbedBinding {
 }
 
 const prefix = 'palm-ui-video-embed'
-const ns = 'http://www.w3.org/2000/svg'
-// Tabler Icons v3.51.0, MIT. See THIRD_PARTY_NOTICES.md.
-function glyph(document: Document, pending: boolean): SVGSVGElement {
-  const svg = document.createElementNS(ns, 'svg')
-  svg.setAttribute('width', '36')
-  svg.setAttribute('height', '36')
-  svg.setAttribute('viewBox', '0 0 24 24')
-  svg.setAttribute('fill', pending ? 'none' : 'currentColor')
-  svg.setAttribute('aria-hidden', 'true')
-  svg.setAttribute('focusable', 'false')
-  if (pending) {
-    svg.setAttribute('class', prefix + '__spinner')
-    svg.setAttribute('stroke', 'currentColor')
-    svg.setAttribute('stroke-width', '2')
-    svg.setAttribute('stroke-linecap', 'round')
-    svg.setAttribute('stroke-linejoin', 'round')
-  }
-  const path = document.createElementNS(ns, 'path')
-  path.setAttribute('d', pending ? 'M12 3a9 9 0 1 0 9 9' : 'M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z')
-  svg.append(path)
-  return svg
-}
-
 /** Render the original VideoEmbed presentation and load playback only when activated. */
 export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): VideoEmbedBinding {
   const document = host.ownerDocument
@@ -144,7 +122,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
         frame.append(trigger)
       }
       if (glyphPending !== pending) {
-        face?.replaceChildren(glyph(document, pending))
+        face?.replaceChildren(mediaGlyph(document, pending ? 'loader' : 'play', 36, pending ? prefix + '__spinner' : undefined))
         glyphPending = pending
       }
       if (pending) trigger.setAttribute('aria-disabled', 'true')

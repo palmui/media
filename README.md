@@ -18,7 +18,7 @@ Source resolution supports recognized YouTube and Vimeo URLs and native video fi
 
 Import `@palmui/tokens/palm.css`, `@palmui/styles/index.css`, and `@palmui/media/styles.css` (or individual media CSS modules). Style dependencies are peers. No Vue runtime is required. Plyr and its CSS are loaded only upon activation in Plyr mode (use a bundler that handles CSS imports).
 
-**Scope:** native VideoEmbed and the shared lazy Plyr/player lifecycle are now available. VideoPlaylist and VideoCard DOM renderers, Vue adapters and gallery integration remain subsequent work. Full cross-renderer visual parity is not yet verified.
+**Scope:** native VideoEmbed, VideoPlaylist and the shared lazy Plyr/player lifecycle are available. VideoCard DOM rendering, Vue adapters and gallery integration remain subsequent work. Full cross-renderer visual parity is not yet verified.
 
 ## Development
 
@@ -51,3 +51,25 @@ const embed = mountVideoEmbed(host, {
 Source/provider/mode changes reset playback; supplying an explicit active value in an update overrides that reset. Title, ratio and labels update without rebuilding the active player. User activation emits onActiveChange(true) and onPlay; programmatic operations are silent. Autoplay is a request, subject to browser policy. The binding owns only its figure. Player creation, SDK loading, timeout/fallback and teardown are also exposed through mountVideoPlayer. Provider SDK requests share a document-scoped load and are abandoned when the last consumer cancels.
 
 Browser tests: `npx playwright install chromium && npm run test:browser` after building the package.
+
+## Native VideoPlaylist
+
+```ts
+import { mountVideoPlaylist } from '@palmui/media'
+
+const playlist = mountVideoPlaylist(host, {
+  items: [
+    { id: 'one', title: 'First', src: '/one.mp4', duration: 120 },
+    { id: 'two', title: 'Second', src: '/two.mp4' },
+  ],
+  defaultValue: 'one',
+  layout: 'bottom',
+  onChange: console.log,
+})
+// playlist.update(nextOptions) // full, silent replacement
+// playlist.destroy()
+```
+
+With a modelValue the application owns selection; onChange proposes a new ID and the selected row changes only when the application updates the model. Otherwise selection is local, initialized from defaultValue. Missing selections fall back to the first item; an empty list has no player. Item IDs must be unique. Switching the selected ID destroys playback and shows the new cover; updates to an unchanged item preserve its active player unless the source/provider/mode changes. Keyed buttons retain focus during updates and reordering. The selected row is revealed within the list, including on resize, without scrolling the surrounding document. Images use the same thumbnail precedence, duration badges and Tabler glyphs as the gallery. No caller-owned markup is removed on teardown.
+
+Browser tests use the pinned public token and style packages installed by CI. For local browser tests install matching source archives of both peers before running the browser suite.

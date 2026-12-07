@@ -15,7 +15,22 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - run: npm install --ignore-scripts --legacy-peer-deps --no-audit --no-fund
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: palmui/tokens
+          ref: 1cf81476c9bd078bc2ac2c74eced886d48d061e4
+          path: .dependencies/tokens
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: palmui/styles
+          ref: 8cc8fc3566659b084dfab461d8363f6877319a67
+          path: .dependencies/styles
+          persist-credentials: false
+      - run: |
+          (cd .dependencies/tokens && npm pack --pack-destination "$RUNNER_TEMP")
+          (cd .dependencies/styles && npm pack --pack-destination "$RUNNER_TEMP")
+          npm install --ignore-scripts --no-save --legacy-peer-deps --no-audit --no-fund "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" "$RUNNER_TEMP/palmui-styles-0.1.0.tgz"
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser

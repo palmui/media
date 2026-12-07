@@ -1,7 +1,7 @@
 {
   "name": "@palmui/media",
   "version": "0.1.0",
-  "description": "Framework-independent Palm UI video contracts, presentation models and native player/VideoEmbed bindings",
+  "description": "Framework-independent Palm UI video models, player, VideoEmbed and VideoPlaylist bindings",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -42,6 +42,11 @@
       "types": "./dist/embed.d.ts",
       "import": "./dist/embed.js",
       "default": "./dist/embed.js"
+    },
+    "./playlist": {
+      "types": "./dist/playlist-dom.d.ts",
+      "import": "./dist/playlist-dom.js",
+      "default": "./dist/playlist-dom.js"
     }
   },
   "sideEffects": [
