@@ -27,3 +27,40 @@ for(const action of ['stop','replace','destroy','presentation']){
   await expect(page.locator('#keep')).toHaveText('Keep');
  });
 }
+
+test('retired cover cannot activate a new player',async({page})=>{
+  const result=await page.evaluate(()=>{
+    const {mountVideoEmbed,events}=window.api;
+    const host=document.getElementById('host');
+    const binding=mountVideoEmbed(host,{src:'https://youtu.be/jNQXAC9IVRw',onPlay:()=>events.push('play')});
+    const old=binding.element.querySelector('button');
+    binding.setActive(true);binding.setActive(false);
+    const current=binding.element.querySelector('button.palm-ui-video-embed__play');
+    old.click();
+    const stale={active:binding.active,events:[...events],distinct:old!==current};
+    current.click();
+    const active=binding.active;
+    binding.destroy();
+    old.click();current.click();
+    return {stale,active,events:[...events],remaining:host.children.length};
+  });
+  expect(result).toEqual({stale:{active:false,events:[],distinct:true},active:true,events:['play'],remaining:1});
+});
+test('late Plyr runtime resolution and rejection are ignored after player teardown',async({page})=>{
+  const result=await page.evaluate(async()=>{
+    const {mountVideoPlayer,resolveVideoSource}=window.api;
+    const host=document.getElementById('host'),source=resolveVideoSource('/test.mp4','file');
+    let constructed=0,resolve,reject;
+    const pending=new Promise(done=>{resolve=done;});
+    const failing=new Promise((_,fail)=>{reject=fail;});
+    const first=mountVideoPlayer(host,{source,title:'First',mode:'plyr',loadPlyr:()=>pending});
+    const second=mountVideoPlayer(host,{source,title:'Second',mode:'plyr',loadPlyr:()=>failing});
+    first.destroy();second.destroy();
+    const ready=await Promise.all([first.ready,second.ready]);
+    resolve({Plyr:class{constructor(){constructed++;}}});
+    reject(new Error('late loader failure'));
+    await new Promise(done=>setTimeout(done,0));
+    return {ready,constructed,remaining:host.children.length};
+  });
+  expect(result).toEqual({ready:['disposed','disposed'],constructed:0,remaining:1});
+});

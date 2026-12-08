@@ -54,7 +54,10 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
   const cover = () => !active || pending
   const focusInsidePlayer = () => Boolean(playback?.contains(document.activeElement))
   const removeLeaving = () => {
-    for (const element of leaving) element.remove()
+    for (const element of leaving) {
+      for (const animation of element.getAnimations()) animation.cancel()
+      element.remove()
+    }
     leaving.clear()
   }
   function retire(element: HTMLElement | undefined, animation: 'trigger' | 'poster') {
@@ -70,6 +73,9 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
     })
   }
   function removeCover(animate: boolean) {
+    // A retired cover is no longer an activation surface, even if a caller
+    // retained the node or an exit animation keeps it attached temporarily.
+    trigger?.removeEventListener('click', activate)
     if (animate) { retire(trigger, 'trigger'); retire(poster, 'poster') }
     else { trigger?.remove(); poster?.remove() }
     trigger = undefined
@@ -198,8 +204,8 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
       }
     })
   }
-  function activate() {
-    if (destroyed || !source || active) return
+  function activate(eventObject: MouseEvent) {
+    if (destroyed || eventObject.currentTarget !== trigger || !source || active) return
     trigger?.focus({ preventScroll: true })
     const event = { provider: source.provider, src: options.src }
     const currentOptions = options
@@ -243,7 +249,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
       if (destroyed) return
       destroyed = true
       try { stopPlayer() }
-      finally { figure.remove() }
+      finally { removeCover(false); figure.remove() }
     },
   }
 }

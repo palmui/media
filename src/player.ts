@@ -89,8 +89,13 @@ export function mountVideoPlayer(host: HTMLElement, options: VideoPlayerOptions)
 
   async function startPlyr() {
     try {
-      const runtime = await (options.loadPlyr ?? (() => import('./plyr-runtime.js')))()
-      if (disposed || result !== undefined) return
+      // A caller-supplied runtime loader need not settle after teardown or
+      // fallback. Retire this startup task when the binding has settled.
+      const runtime = await Promise.race([
+        (options.loadPlyr ?? (() => import('./plyr-runtime.js')))(),
+        ready.then(() => undefined),
+      ])
+      if (!runtime || disposed || result !== undefined) return
       const supported = source!.provider === 'file' || await runtime.loadProviderSdk(source!.provider, document, abort.signal)
       if (disposed || result !== undefined) return
       if (!supported) { showNative(); return }
