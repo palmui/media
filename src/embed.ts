@@ -207,8 +207,10 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
     const onActiveChange = options.onActiveChange
     const onPlay = options.onPlay
     setActive(true)
+    const activated = player
+    if (destroyed || !active || !activated) return
     onActiveChange?.(true)
-    onPlay?.(event)
+    if (!destroyed && active && player === activated) onPlay?.(event)
   }
   function update(next: VideoEmbedOptions) {
     if (destroyed) return
