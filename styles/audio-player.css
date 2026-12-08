@@ -1,0 +1,33 @@
+.palm-ui-audio-player {
+  inline-size: 100%;
+  min-inline-size: 0;
+  --audio-bg: var(--palm-color-bg-surface);
+  --audio-text: var(--palm-color-text-primary);
+  --audio-muted: var(--palm-color-text-muted);
+  --audio-accent: var(--palm-color-accent-default);
+  --audio-on-accent: var(--palm-color-accent-on, #fff);
+  --audio-focus: var(--palm-color-focus);
+  --audio-border: var(--palm-color-border-subtle);
+  --audio-border-width: 0px;
+  --audio-surface: var(--palm-color-bg-row-hover);
+  --audio-wave-unplayed: var(--palm-color-text-muted);
+  --audio-wave-played: var(--palm-color-accent-default);
+  --audio-progress-track: var(--palm-color-border-subtle);
+  --audio-buffer-color: var(--palm-color-bg-selected);
+  --audio-font-family: var(--palm-font-family-sans);
+  --audio-font-size: var(--palm-font-size-sm);
+  --audio-line-height: var(--palm-font-leading-body);
+  --audio-radius: var(--palm-radius-card);
+  --audio-control-radius: var(--palm-radius-control);
+  --audio-track-radius: var(--palm-radius-sm);
+  --audio-select-radius: var(--palm-dropdown-menu-radius);
+  --audio-select-panel-bg: var(--palm-dropdown-menu-background);
+  --audio-select-panel-text: var(--palm-dropdown-menu-foreground);
+  --audio-select-hover-bg: var(--palm-dropdown-menu-hover);
+  --audio-select-selected-bg: var(--palm-color-bg-selected);
+  --audio-select-active-bg: var(--palm-color-bg-selected);
+  --audio-select-active-text: var(--palm-color-text-primary);
+  --audio-select-option-radius: var(--palm-radius-sm);
+  --audio-padding: var(--palm-space-3);
+  --audio-gap: var(--palm-space-2);
+}

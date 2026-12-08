@@ -54,7 +54,12 @@
       "default": "./dist/video-card-dom.js"
     },
     "./image-color-reveal.css": "./styles/image-color-reveal.css",
-    "./expanding-gallery.css": "./styles/expanding-gallery.css"
+    "./expanding-gallery.css": "./styles/expanding-gallery.css",
+    "./audio": {
+      "types": "./dist/audio.d.ts",
+      "import": "./dist/audio.js"
+    },
+    "./audio-player.css": "./styles/audio-player.css"
   },
   "sideEffects": [
     "**/*.css"

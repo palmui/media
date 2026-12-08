@@ -10,3 +10,5 @@ export * from './video-card-dom.js'
 
 export * from './image-model.js'
 export * from './image-dom.js'
+
+export * from './audio.js'

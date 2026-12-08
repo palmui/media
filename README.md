@@ -95,3 +95,23 @@ All seven card variants, vertical/horizontal layouts and both playback surfaces 
 ## Interactive image panels
 
 `mountImageColorReveal(host, options)` provides the two-layer color reveal with pointer modality, keyboard pinning, controlled/uncontrolled state and image fallback. `mountExpandingGallery(host, options)` owns keyed expandable panels, keyboard navigation, controlled selection, stale image-error protection and cleanup. Both expose `update`, `getSnapshot`, `focus`, and `destroy`, preserve caller-owned DOM and render text literally. Shared helpers include `imageRevealLabel`, `imagePreviewPointer`, `resolveImageSource`, `expandedGalleryId`, `validateGalleryItems`, and `galleryFocusIndex`. Import the media styles or the individual CSS modules. The caller owns image sources and must revoke its own object URLs.
+
+## Audio player
+
+The audio adapter uses the independent [Audio](https://github.com/Shelamkoff/audio) engine. Install that package separately; import its view and stylesheet first. Palm UI supplies design tokens, not another playback or waveform implementation.
+
+```ts
+import { createAudioPlayer, Playlist } from '@shelamkoff/audio'
+import { mountAudioPlayer } from '@shelamkoff/audio/view'
+import '@shelamkoff/audio/styles.css'
+import '@palmui/media/audio-player.css'
+import { mountPalmAudioPlayer } from '@palmui/media/audio'
+
+const player = createAudioPlayer({ playlist: new Playlist(tracks) })
+const binding = mountPalmAudioPlayer(holder, player, mountAudioPlayer, { layout: 'playlist' })
+// Teardown in this order:
+binding.destroy()
+player.destroy()
+```
+
+The binding owns only the mounted view. The consumer owns the player, optional waveform binding and any object URLs. Multiple views can use one player. The CSS adapter maps public audio variables to Palm tokens; independent Audio instances are not affected.
