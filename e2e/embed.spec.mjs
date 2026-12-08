@@ -80,16 +80,17 @@ test('Plyr fallback, deadline, and disposal ignore stale asynchronous loads', as
 
 test('injected Plyr shares player lifecycle, updates and focus', async ({page}) => {
   const result = await page.evaluate(async () => {
-    let instance
+    let instance, notifyPlayingHandler
+    const initialized = new Promise(resolve => { notifyPlayingHandler = resolve })
     class Player {
       constructor(target, config) { this.target=target;this.config=config;this.handlers={};this.destroyed=0;instance=this }
-      once(event, callback) { this.handlers[event]=callback }
+      once(event, callback) { this.handlers[event]=callback; if(event==='playing') notifyPlayingHandler() }
       destroy() { this.destroyed++ }
     }
     const binding = media.mountVideoPlayer(host,{source:{provider:'file',src:'/preview.mp4'},title:'Before',mode:'plyr',loadPlyr:async()=>({Plyr:Player,loadProviderSdk:async()=>true})})
     binding.setTitle('During')
     binding.setRatio('4:3')
-    await Promise.resolve()
+    await initialized
     const inertBefore = binding.element.inert
     instance.handlers.playing()
     const ready = await binding.ready
