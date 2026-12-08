@@ -1,3 +1,4 @@
+import { localActiveElement, focusIsLost } from './focus.js'
 import { mediaGlyph } from './glyphs.js'
 import { mountVideoPlayer, type VideoPlayerBinding } from './player.js'
 import { formatVideoDuration, resolveVideoSource } from './source.js'
@@ -52,7 +53,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
   const leaving = new Set<HTMLElement>()
   const title = () => options.title?.trim() || 'Video'
   const cover = () => !active || pending
-  const focusInsidePlayer = () => Boolean(playback?.contains(document.activeElement))
+  const focusInsidePlayer = () => Boolean(playback?.contains(localActiveElement(host)))
   const removeLeaving = () => {
     for (const element of leaving) {
       for (const animation of element.getAnimations()) animation.cancel()
@@ -172,14 +173,14 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
       stopPlayer()
       unavailable = false
       syncPresentation()
-      if (restore) trigger?.focus({ preventScroll: true })
+      if (restore && focusIsLost(host)) trigger?.focus({ preventScroll: true })
       return
     }
     if (active) return
     unavailable = false
     active = true
     pending = (options.mode ?? 'native') === 'plyr'
-    const hadFocus = trigger !== undefined && document.activeElement === trigger
+    const hadFocus = trigger !== undefined && localActiveElement(host) === trigger
     playback = node('div', '__playback')
     frame.prepend(playback)
     const binding = mountVideoPlayer(playback, {
@@ -197,7 +198,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
         return
       }
       if (pending) {
-        const transfer = trigger !== undefined && document.activeElement === trigger
+        const transfer = trigger !== undefined && localActiveElement(host) === trigger
         pending = false
         if (transfer) binding.focus()
         syncPresentation()
@@ -235,7 +236,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
       player.setRatio(options.ratio ?? '16:9')
     }
     syncPresentation()
-    if (restore) trigger?.focus({ preventScroll: true })
+    if (restore && focusIsLost(host)) trigger?.focus({ preventScroll: true })
     if (next.active !== undefined) setActive(next.active)
   }
   syncPresentation()

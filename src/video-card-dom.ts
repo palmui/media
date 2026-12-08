@@ -1,3 +1,4 @@
+import { localActiveElement, localIdExists, focusIsLost } from './focus.js'
 import { mountDialog, type DialogBinding } from '@palmui/modal'
 import { mountVideoEmbed, type VideoEmbedBinding, type VideoEmbedOptions } from './embed.js'
 import { mediaGlyph } from './glyphs.js'
@@ -38,7 +39,7 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
     return element
   }
   let id: string
-  do { id = 'palm-video-card-' + ++sequence } while (document.getElementById(id + '-title') || document.getElementById(id + '-dialog-title'))
+  do { id = 'palm-video-card-' + ++sequence } while (['-title', '-description', '-duration', '-dialog-title'].some(suffix => localIdExists(host, id + suffix)))
   const titleId = id + '-title', descriptionId = id + '-description', durationId = id + '-duration'
   let options = initial
   let model = videoCardPresentation(options)
@@ -301,7 +302,7 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
   }
 
   function render() {
-    const focused = document.activeElement
+    const focused = localActiveElement(host)
     const inside = focused === root || Boolean(focused && root.contains(focused) && !modal?.element.contains(focused))
     const key = inside ? (focused as HTMLElement).dataset.mediaAction : undefined
     root.dataset.layout = model.layout
@@ -320,7 +321,7 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
     }
     renderMedia()
     renderContent()
-    if (inside && focused !== document.activeElement && !modal?.element.open) {
+    if (inside && focused !== localActiveElement(host) && !modal?.element.open && focusIsLost(host)) {
       const target = key ? root.querySelector<HTMLElement>('[data-media-action="' + key + '"]') : undefined
       ;(target ?? primaryAction()).focus({ preventScroll: true })
     }
@@ -373,8 +374,8 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
             state.embed = mountVideoEmbed(state.body, playerOptions(true, false))
           } else if (event.type === 'close') modalPlaceholder(state)
           else if (event.type === 'after-close') {
-            const focused = document.activeElement
-            if (state.opener && !state.opener.isConnected && (focused === document.body || focused === document.documentElement || focused === root || focused === null || state.element.contains(focused))) {
+            const focused = localActiveElement(host)
+            if (state.opener && !state.opener.isConnected && (focusIsLost(host) || focused === root || state.element.contains(focused))) {
               primaryAction().focus({ preventScroll: true })
             }
             state.opener = null
@@ -408,7 +409,7 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
       const state = modal
       if (state.binding.controller.getSnapshot().open) return
       updateDialog(state)
-      state.opener = document.activeElement as HTMLElement | null
+      state.opener = localActiveElement(host) as HTMLElement | null
       state.binding.controller.setOpen(true)
     } else if (!inline) {
       inline = true
@@ -426,7 +427,7 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
     const reset = options.src !== next.src || options.provider !== next.provider ||
       (options.mode ?? 'native') !== (next.mode ?? 'native') || model.playback !== nextModel.playback
     const replaceRoot = nextModel.tag !== model.tag
-    const restore = Boolean(document.activeElement && root.contains(document.activeElement))
+    const restore = root.contains(localActiveElement(host))
     if (reset || replaceRoot) {
       inline = false
       destroyDialog()
@@ -444,7 +445,7 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
     }
     render()
     if (modal) updateDialog(modal)
-    if ((reset || replaceRoot) && restore && document.activeElement === document.body) primaryAction().focus({ preventScroll: true })
+    if ((reset || replaceRoot) && restore && focusIsLost(host)) primaryAction().focus({ preventScroll: true })
   }
 
   try { host.append(root); render() }

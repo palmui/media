@@ -1,3 +1,4 @@
+import { localActiveElement, localIdExists, focusIsLost } from './focus.js'
 import { mountVideoEmbed, type VideoEmbedBinding, type VideoEmbedOptions } from './embed.js'
 import { mediaGlyph } from './glyphs.js'
 import { activeVideoItem, videoPlaylistCountLabel, videoPlaylistRows, type VideoPlaylistItem, type VideoPlaylistLayout, type VideoPlaylistProps, type VideoPlaylistRow } from './playlist.js'
@@ -69,7 +70,7 @@ export function mountVideoPlaylist(host: HTMLElement, initial: VideoPlaylistOpti
   const count = node('p', '__count')
   const list = node('ul', '__list')
   const empty = node('p', '__empty')
-  do { heading.id = 'palm-video-playlist-' + ++nextHeading } while (document.getElementById(heading.id))
+  do { heading.id = 'palm-video-playlist-' + ++nextHeading } while (localIdExists(host, heading.id))
   heading.tabIndex = -1
   panel.setAttribute('aria-labelledby', heading.id)
   list.setAttribute('role', 'list')
@@ -188,7 +189,7 @@ export function mountVideoPlaylist(host: HTMLElement, initial: VideoPlaylistOpti
   }
 
   function render(prepared = videoPlaylistRows(options.items), countLabel = videoPlaylistCountLabel(options.items.length, options.formatCount)) {
-    const focused = document.activeElement
+    const focused = localActiveElement(host)
     const focusedRow = Array.from(rows.values()).find(row => row.button === focused)
     const focusedEmbed = Boolean(focused && embed?.element.contains(focused))
     const previousId = active?.id
@@ -243,8 +244,8 @@ export function mountVideoPlaylist(host: HTMLElement, initial: VideoPlaylistOpti
       }
 
       if (focusedRow && focusedRow.button.isConnected) {
-        if (document.activeElement !== focusedRow.button) focusedRow.button.focus({ preventScroll: true })
-      } else if (focusedRow || (focusedEmbed && previousId !== active?.id)) {
+        if (localActiveElement(host) !== focusedRow.button && focusIsLost(host)) focusedRow.button.focus({ preventScroll: true })
+      } else if ((focusedRow || (focusedEmbed && previousId !== active?.id)) && focusIsLost(host)) {
         const target = (active && rows.get(active.id)?.button) || heading
         target.focus({ preventScroll: true })
       }

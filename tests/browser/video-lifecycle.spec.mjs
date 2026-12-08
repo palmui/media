@@ -64,3 +64,52 @@ test('late Plyr runtime resolution and rejection are ignored after player teardo
   });
   expect(result).toEqual({ready:['disposed','disposed'],constructed:0,remaining:1});
 });
+
+for (const mode of ['open','closed']) {
+ test('native video embed transfers and restores focus inside '+mode+' nested roots',async({page})=>{
+  const result=await page.evaluate(async mode=>{
+   const {mountVideoEmbed}=window.api;
+   const outer=document.createElement('div');document.body.prepend(outer);
+   const inner=document.createElement('div');outer.attachShadow({mode:'closed'}).append(inner);
+   const tree=inner.attachShadow({mode}),host=document.createElement('div'),sibling=document.createElement('button');tree.append(host,sibling);
+   const options={src:'https://youtu.be/jNQXAC9IVRw',title:'Video'};
+   const binding=mountVideoEmbed(host,options);
+   const frames=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   try{
+    host.querySelector('button').click();await frames();const player=host.querySelector('iframe');
+    const entered=Boolean(player)&&tree.activeElement===player;
+    binding.setActive(false);await frames();
+    const restored=tree.activeElement===host.querySelector('.palm-ui-video-embed__play:not([inert])')&&!binding.active;
+    host.querySelector('.palm-ui-video-embed__play:not([inert])').click();await frames();
+    binding.update({...options,src:'https://youtu.be/dQw4w9WgXcQ'});await frames();
+    const replaced=tree.activeElement===host.querySelector('.palm-ui-video-embed__play:not([inert])');
+    binding.setActive(true);sibling.focus();binding.setActive(false);const untouched=tree.activeElement===sibling;
+    binding.destroy();return {entered,restored,replaced,untouched,clean:host.childElementCount===0};
+   }finally{binding.destroy();outer.remove();}
+  },mode);
+  expect(result).toEqual({entered:true,restored:true,replaced:true,untouched:true,clean:true});
+ });
+ test('native playlist retains keyed row focus and recovers removed selection in '+mode+' nested roots',async({page})=>{
+  const result=await page.evaluate(async mode=>{
+   const {mountVideoPlaylist}=await import('/dist/index.js');
+   const outer=document.createElement('div');document.body.prepend(outer);
+   const inner=document.createElement('div');outer.attachShadow({mode:'closed'}).append(inner);
+   const tree=inner.attachShadow({mode}),host=document.createElement('div'),sibling=document.createElement('button');tree.append(host,sibling);
+   const items=[{id:'a',title:'First',src:'https://youtu.be/jNQXAC9IVRw'},{id:'b',title:'Second',src:'https://youtu.be/dQw4w9WgXcQ'}];
+   const options={items,defaultValue:'b'};
+   const binding=mountVideoPlaylist(host,options);
+   const rows=()=>[...host.querySelectorAll('.palm-ui-video-playlist__list button')];
+   try{
+    const second=rows()[1];second.focus();binding.update({...options,items:[...items].reverse()});
+    const retained=tree.activeElement===second&&rows()[0]===second;
+    binding.update({...options,items:[items[0]]});
+    const fallback=tree.activeElement===rows()[0]&&binding.selectedId==='a';
+    rows()[0].focus();binding.update({...options,items:[]});
+    const empty=tree.activeElement===host.querySelector('h2');
+    sibling.focus();binding.update(options);const untouched=tree.activeElement===sibling;
+    binding.destroy();return {retained,fallback,empty,untouched,clean:host.childElementCount===0};
+   }finally{binding.destroy();outer.remove();}
+  },mode);
+  expect(result).toEqual({retained:true,fallback:true,empty:true,untouched:true,clean:true});
+ });
+}
