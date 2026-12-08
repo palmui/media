@@ -31,3 +31,6 @@
   --audio-padding: var(--palm-space-3);
   --audio-gap: var(--palm-space-2);
 }
+
+/* Palm themes, not the operating-system preference, govern native controls. */
+.palm-ui-audio-player .audio-player { color-scheme: inherit; }
