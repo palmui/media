@@ -118,10 +118,16 @@ export function mountVideoPlayer(host: HTMLElement, options: VideoPlayerOptions)
       }
       const instance = new runtime.Plyr(target, config)
       player = instance
-      const reveal = () => { if (!disposed && player === instance) { applyTitle(); settle('plyr') } }
+      // Construction can synchronously re-enter the binding (including destroy).
+      // A late instance must still be owned and released, exactly once.
+      if (disposed || result !== undefined) { clearPlayer(); return }
+      const current = () => !disposed && player === instance
+      const reveal = () => { if (current()) { applyTitle(); settle('plyr') } }
       instance.once('playing', reveal)
+      if (!current()) return
       instance.once('error', reveal)
-      instance.once('ready', () => { if (!disposed && player === instance) applyTitle() })
+      if (!current()) return
+      instance.once('ready', () => { if (current()) applyTitle() })
     } catch {
       if (!disposed && result === undefined) showNative()
     }

@@ -154,3 +154,44 @@ for(const mode of ['document','open','closed']) {
   });
  }
 }
+
+for(const action of ['constructor','playing','error','normal']){
+ test('injected player releases ownership when startup is interrupted at '+action,async({page})=>{
+  const result=await page.evaluate(async action=>{
+   const {mountVideoPlayer,resolveVideoSource}=window.api;
+   const host=document.createElement('div'),keep=document.createElement('span');
+   host.append(keep);document.body.append(host);
+   let binding,constructed=0,destroyed=0,lateSubscriptions=0,disposed=false;
+   function stop(){disposed=true;binding.destroy();}
+   // The public runtime injection seam represents an external constructor.
+   // Assert our binding's ownership, not the internals of Plyr.
+   class Runtime {
+    constructor(){
+     constructed++;
+     if(action==='constructor'){
+      stop();
+      binding.element.append(document.createElement('span'));
+     }
+    }
+    once(event,callback){
+     if(disposed)lateSubscriptions++;
+     if(action===event)stop();
+     else if(action==='normal'&&event==='playing')callback();
+    }
+    destroy(){destroyed++;}
+   }
+   binding=mountVideoPlayer(host,{
+    source:resolveVideoSource('/test.mp4','file'),title:'Test',mode:'plyr',
+    loadPlyr:async()=>({Plyr:Runtime})
+   });
+   try{
+    const ready=await binding.ready;
+    binding.destroy();binding.destroy();
+    return {ready,constructed,destroyed,lateSubscriptions,remaining:host.children.length,
+     preserved:host.firstChild===keep,owned:binding.element.childElementCount};
+   }finally{binding.destroy();host.remove();}
+  },action);
+  expect(result).toEqual({ready:action==='normal'?'plyr':'disposed',constructed:1,
+   destroyed:1,lateSubscriptions:0,remaining:1,preserved:true,owned:0});
+ });
+}
