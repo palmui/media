@@ -23,9 +23,11 @@ async function setup(page,provider,failFirst=false){
   const {loadProviderSdk}=await import('/dist/provider-sdk.js');
   const source=resolveVideoSource(provider.source,provider.name),bindings=new Map();
   let child;
+  const lifecycle=[];
   class ExternalRuntime{
+   constructor(target,config){this.title=config.title;lifecycle.push(['construct',this.title,target.ownerDocument===document?'outer':'inner']);}
    once(event,callback){if(event==='playing')callback();}
-   destroy(){}
+   destroy(){lifecycle.push(['destroy',this.title]);}
   }
   const doc=inside=>inside?child.contentDocument:document;
   window.sdkProbe={
@@ -45,6 +47,8 @@ async function setup(page,provider,failFirst=false){
    expose(inside=false){doc(inside).defaultView[provider.key]={Player:function(){}};},
    ready(id){return bindings.get(id).binding.ready;},
    pending(id){return bindings.get(id).binding.element.inert;},
+   connected(id){return bindings.get(id).binding.element.isConnected;},
+   lifecycle(){return lifecycle.slice();},
    native(id){return Boolean(bindings.get(id).binding.element.querySelector('iframe'));},
    destroy(id){const {binding}=bindings.get(id);binding.destroy();},
    cleanup(){for(const {binding,host} of bindings.values()){binding.destroy();host.remove();}bindings.clear();child?.remove();}
@@ -62,12 +66,15 @@ for(const provider of providers){
    await expect.poll(()=>page.evaluate(()=>sdkProbe.loaded())).toBe(1);
    expect(requests).toEqual([provider.url]);
    expect(await page.evaluate(()=>sdkProbe.scripts())).toBe(1);
+   expect(await page.evaluate(()=>[sdkProbe.pending('one'),sdkProbe.pending('two'),sdkProbe.lifecycle()])).toEqual([true,true,[]]);
    await page.evaluate(()=>sdkProbe.destroy('one'));
    expect(await page.evaluate(()=>sdkProbe.ready('one'))).toBe('disposed');
-   expect(await page.evaluate(()=>sdkProbe.scripts())).toBe(1);
+   expect(await page.evaluate(()=>[sdkProbe.connected('one'),sdkProbe.connected('two'),sdkProbe.pending('two'),sdkProbe.scripts()])).toEqual([false,true,true,1]);
    await page.evaluate(()=>sdkProbe.expose());
    expect(await page.evaluate(()=>sdkProbe.ready('two'))).toBe('plyr');
-   await page.evaluate(()=>sdkProbe.destroy('two'));
+   expect(await page.evaluate(()=>sdkProbe.lifecycle())).toEqual([['construct','two','outer']]);
+   await page.evaluate(()=>{sdkProbe.destroy('two');sdkProbe.destroy('two');});
+   expect(await page.evaluate(()=>sdkProbe.lifecycle())).toEqual([['construct','two','outer'],['destroy','two']]);
    expect(await page.evaluate(()=>sdkProbe.scripts())).toBe(1);
   });
 
@@ -82,6 +89,8 @@ for(const provider of providers){
    await expect.poll(()=>page.evaluate(()=>sdkProbe.loaded())).toBe(2);
    await page.evaluate(()=>sdkProbe.expose());
    expect(await page.evaluate(()=>sdkProbe.ready('three'))).toBe('plyr');
+   expect(await page.evaluate(()=>sdkProbe.lifecycle())).toEqual([['construct','three','outer']]);
+   expect(await page.evaluate(()=>[sdkProbe.connected('one'),sdkProbe.connected('two'),sdkProbe.connected('three')])).toEqual([false,false,true]);
    expect(requests).toEqual([provider.url,provider.url]);
   });
 
@@ -107,6 +116,7 @@ for(const provider of providers){
    expect(await page.evaluate(()=>sdkProbe.pending('inner'))).toBe(true);
    await page.evaluate(()=>sdkProbe.expose(true));
    expect(await page.evaluate(()=>sdkProbe.ready('inner'))).toBe('plyr');
+   expect(await page.evaluate(()=>sdkProbe.lifecycle())).toEqual([['construct','outer','outer'],['construct','inner','inner']]);
    expect(requests).toEqual([provider.url,provider.url]);
   });
  });
