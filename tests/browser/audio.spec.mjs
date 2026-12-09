@@ -43,7 +43,7 @@ test('Palm Audio view teardown preserves shared playback and caller-owned theme 
   await expect(a).toHaveClass(/audio-player--standard/);
   await expect(a.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   expect(await read()).toMatchObject({ status: 'paused', currentTime: paused, id: 'one' });
-  await expect.poll(() => a.getByRole('slider', { name: 'Seek', exact: true }).evaluate(input => Math.abs(input.valueAsNumber - paused))).toBeLessThan(0.1);
+  await expect.poll(() => a.getByRole('slider', { name: 'Seek', exact: true }).evaluate((input, expected) => Math.abs(input.valueAsNumber - expected), paused)).toBeLessThan(0.1);
   const duplicate = await page.evaluate(() => {
     try { window.api.duplicate(); } catch (error) { return error.message; }
     return null;
