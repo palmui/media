@@ -25,6 +25,7 @@ test('native playlist switches player, keeps keyed rows and emits user changes o
   await expect(page.locator('video')).toHaveCount(0)
   await page.getByRole('button',{name:'Play video: Beta'}).click()
   await expect(page.locator('video')).toHaveAttribute('src','/b.mp4')
+  await page.evaluate(()=>{window.retiredPlayer=document.querySelector('video');window.initialRows=[...document.querySelectorAll('.palm-ui-video-playlist__row')]})
   const alpha = page.locator(rows).filter({hasText:'Alpha'})
   await alpha.focus()
   await alpha.press('Enter')
@@ -32,6 +33,7 @@ test('native playlist switches player, keeps keyed rows and emits user changes o
   await expect(page.getByRole('button',{name:'Play video: Alpha'})).toBeVisible()
   await expect(alpha).toBeFocused()
   await expect(alpha).toHaveAttribute('aria-current','true')
+  expect(await page.evaluate(()=>({selected:playlist.selectedId,released:!retiredPlayer.isConnected&&!retiredPlayer.hasAttribute('src'),events}))).toEqual({selected:'a',released:true,events:['a']})
   await expect(alpha.locator('.palm-ui-video-playlist__duration')).toHaveText('1:02')
   await page.evaluate(() => {
     window.original = document.querySelector('.palm-ui-video-playlist__row[aria-current]')
@@ -40,11 +42,13 @@ test('native playlist switches player, keeps keyed rows and emits user changes o
   await expect(page.getByRole('region',{name:'Updated'})).toBeVisible()
   await expect(alpha).toBeFocused()
   expect(await page.evaluate(() => original === document.querySelector('.palm-ui-video-playlist__row[aria-current]'))).toBe(true)
+  expect(await page.locator(rows).evaluateAll(nodes=>nodes.map((node,i)=>node===window.initialRows[2-i]))).toEqual([true,true,true])
   expect(await page.evaluate(() => events)).toEqual(['a'])
   await alpha.press('Enter')
   expect(await page.evaluate(() => events)).toEqual(['a'])
-  await page.evaluate(() => {playlist.destroy();playlist.destroy()})
+  await page.evaluate(() => {playlist.destroy();playlist.destroy();for(const node of initialRows)node.click()})
   await expect(page.locator('.palm-ui-video-playlist')).toHaveCount(0)
+  expect(await page.evaluate(()=>events)).toEqual(['a'])
   await expect(page.locator('#unrelated')).toHaveText('Caller content')
 })
 
@@ -96,20 +100,29 @@ test('duplicate IDs reject atomically; removing focused row restores focus; labe
   const result=await page.evaluate(()=>{
     window.items=[{id:'a',title:'Alpha',src:'/a.mp4'},{id:'b',title:'Beta',src:'/b.mp4'}]
     window.playlist=media.mountVideoPlaylist(host,{items,defaultValue:'b'})
+    const root=playlist.element,markup=root.outerHTML,nodes=[...root.querySelectorAll('.palm-ui-video-playlist__row')]
     let mountRejected=false,updateRejected=false
     try {media.mountVideoPlaylist(host,{items:[items[0],items[0]]})}catch(e){mountRejected=e instanceof TypeError}
-    try {playlist.update({items:[items[1],items[1]]})}catch(e){updateRejected=e instanceof TypeError}
-    return {mountRejected,updateRejected,selection:playlist.selectedId,roots:host.querySelectorAll('.palm-ui-video-playlist').length}
+    try {playlist.update({items:[items[1],items[1]],title:'Rejected'})}catch(e){updateRejected=e instanceof TypeError}
+    const current=[...root.querySelectorAll('.palm-ui-video-playlist__row')]
+    return {mountRejected,updateRejected,selection:playlist.selectedId,roots:host.querySelectorAll('.palm-ui-video-playlist').length,
+     sameMarkup:root.outerHTML===markup,retained:current.length===nodes.length&&current.every((node,i)=>node===nodes[i])}
   })
-  expect(result).toEqual({mountRejected:true,updateRejected:true,selection:'b',roots:1})
+  expect(result).toEqual({mountRejected:true,updateRejected:true,selection:'b',roots:1,sameMarkup:true,retained:true})
   await page.locator(rows).filter({hasText:'Beta'}).focus()
   await page.evaluate(()=>playlist.update({items:[items[0]]}))
   await expect(page.locator(selected)).toBeFocused()
   await page.evaluate(()=>playlist.update({items:[]}))
   await expect(page.locator('.palm-ui-video-playlist__title')).toBeFocused()
   await page.evaluate(()=>{window.second=media.mountVideoPlaylist(host,{items,title:'Other'})})
-  const ids=await page.locator('.palm-ui-video-playlist__panel').evaluateAll(elements=>elements.map(el=>el.getAttribute('aria-labelledby')))
-  expect(new Set(ids).size).toBe(2)
+  const ids=await page.locator('.palm-ui-video-playlist__panel').evaluateAll(elements=>elements.map(el=>{
+   const id=el.getAttribute('aria-labelledby'),label=id&&document.getElementById(id);
+   return {id,valid:!!label&&el.contains(label),label:label?.textContent};
+  }))
+  expect(ids).toHaveLength(2)
+  expect(new Set(ids.map(item=>item.id)).size).toBe(2)
+  expect(ids.every(item=>item.valid)).toBe(true)
+  expect(ids[1].label).toBe('Other')
 })
 
 test('selected item scrolls into view in both layouts without page scroll', async ({page}) => {
