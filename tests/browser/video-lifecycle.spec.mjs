@@ -235,3 +235,34 @@ for(const mode of ['document','open','closed']){
   });
  }
 }
+
+test('play request veto leaves the same cover and never creates a player before acceptance',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {mountVideoEmbed}=window.api,host=document.getElementById('host'),events=[];
+  const opts={src:'https://youtu.be/jNQXAC9IVRw',title:'Preview',
+   onRequestPlay(event){events.push(['request',event.provider,event.src]);return false;},
+   onActiveChange(active){events.push(['active',active]);},
+   onPlay(event){events.push(['play',event.provider,event.src]);}};
+  const binding=mountVideoEmbed(host,opts),cover=binding.element.querySelector('button');
+  const added=[];
+  const observer=new MutationObserver(records=>{added.push(...records.flatMap(record=>[...record.addedNodes]));});
+  observer.observe(binding.element,{childList:true,subtree:true});
+  try{
+   cover.click();await Promise.resolve();
+   const rejected={active:binding.active,sameCover:binding.element.querySelector('button')===cover,
+    players:binding.element.querySelectorAll('iframe,video,.palm-ui-video-embed__player').length,
+    playerAdded:added.some(node=>node instanceof Element&&(node.matches('iframe,video,.palm-ui-video-embed__player')||node.querySelector('iframe,video,.palm-ui-video-embed__player'))),events:events.slice()};
+   binding.update({...opts,onRequestPlay(event){events.push(['accepted',event.provider,event.src]);return true;}});
+   cover.click();
+   const iframe=binding.element.querySelector('iframe');
+   const accepted={active:binding.active,players:binding.element.querySelectorAll('iframe').length,source:iframe?.getAttribute('src'),events:events.slice()};
+   binding.destroy();cover.click();
+   return {rejected,accepted,events,detached:!binding.element.isConnected&&!!iframe&&!iframe.isConnected,remaining:host.children.length};
+  }finally{observer.disconnect();binding.destroy();}
+ });
+ const request=['request','youtube','https://youtu.be/jNQXAC9IVRw'];
+ const events=[request,['accepted','youtube','https://youtu.be/jNQXAC9IVRw'],['active',true],['play','youtube','https://youtu.be/jNQXAC9IVRw']];
+ expect(result).toEqual({rejected:{active:false,sameCover:true,players:0,playerAdded:false,events:[request]},
+  accepted:{active:true,players:1,source:'https://www.youtube-nocookie.com/embed/jNQXAC9IVRw?autoplay=1',events},
+  events,detached:true,remaining:1});
+});
