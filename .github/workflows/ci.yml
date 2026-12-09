@@ -39,12 +39,19 @@ jobs:
           ref: 4f6bf9043bd4705bfb55b91f2ef9f71c1f5ad3bb
           path: .dependencies/modal
           persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Shelamkoff/audio
+          ref: 72b4887f51ba0997c51c1bfc1ff0784fbbbab1ac
+          path: .dependencies/audio
+          persist-credentials: false
       - run: |
+          (cd .dependencies/audio && npm ci --ignore-scripts --no-audit --no-fund && npm pack --pack-destination "$RUNNER_TEMP")
           (cd .dependencies/core && npm install --ignore-scripts --no-audit --no-fund && npm pack --pack-destination "$RUNNER_TEMP")
           (cd .dependencies/tokens && npm pack --pack-destination "$RUNNER_TEMP")
           (cd .dependencies/styles && npm pack --pack-destination "$RUNNER_TEMP")
           (cd .dependencies/modal && npm install --ignore-scripts --no-save --no-audit --no-fund "$RUNNER_TEMP/palmui-core-0.1.0.tgz" "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" && npm pack --pack-destination "$RUNNER_TEMP")
-          npm install --ignore-scripts --no-save --no-audit --no-fund "$RUNNER_TEMP/palmui-core-0.1.0.tgz" "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" "$RUNNER_TEMP/palmui-styles-0.1.0.tgz" "$RUNNER_TEMP/palmui-modal-0.1.0.tgz"
+          npm install --ignore-scripts --no-save --no-audit --no-fund "$RUNNER_TEMP/palmui-core-0.1.0.tgz" "$RUNNER_TEMP/palmui-tokens-0.1.0.tgz" "$RUNNER_TEMP/palmui-styles-0.1.0.tgz" "$RUNNER_TEMP/palmui-modal-0.1.0.tgz" "$RUNNER_TEMP/shelamkoff-audio-0.1.0-alpha.0.tgz"
       - name: Run unit tests and report compiled module coverage
         run: npm run test:coverage
       - run: npx playwright install --with-deps chromium

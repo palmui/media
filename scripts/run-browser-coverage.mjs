@@ -10,7 +10,7 @@ const outputRoot = resolve('coverage/browser');
 await rm(outputRoot, { recursive: true, force: true });
 const cli = require.resolve('@playwright/test/cli');
 const run = spawnSync(process.execPath, [
-  cli, 'test', ...["e2e/card.spec.mjs","e2e/embed.spec.mjs","e2e/playlist.spec.mjs","tests/browser/images.spec.mjs","tests/browser/provider-lifecycle.spec.mjs","tests/browser/video-lifecycle.spec.mjs"], '--output=' + resultRoot,
+  cli, 'test', ...["e2e/card.spec.mjs","e2e/embed.spec.mjs","e2e/playlist.spec.mjs","tests/browser/images.spec.mjs","tests/browser/provider-lifecycle.spec.mjs","tests/browser/video-lifecycle.spec.mjs","tests/browser/audio.spec.mjs"], '--output=' + resultRoot,
 ], {
   env: { ...process.env, PALMUI_BROWSER_COVERAGE: '1' },
   stdio: 'inherit',
