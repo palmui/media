@@ -26,8 +26,15 @@ test('Palm Audio view teardown preserves shared playback and caller-owned theme 
   await expect(b.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   await expect.poll(async () => (await read()).currentTime).toBeGreaterThan(0.1);
   const position = (await read()).currentTime;
+  const retained = await b.elementHandle();
+  const oldPause = await a.getByRole('button', { name: 'Pause', exact: true }).elementHandle();
+  try {
   await page.evaluate(() => { window.api.destroyFirst(); window.api.destroyFirst(); });
   await expect(a).toHaveCount(0);
+  expect(await oldPause.evaluate(node => node.isConnected)).toBe(false);
+  expect(await b.evaluate((node, initial) => node === initial, retained)).toBe(true);
+  await oldPause.evaluate(button => button.click());
+  expect(await read()).toMatchObject({ status: 'playing', id: 'one' });
   await expect(first).not.toHaveClass(/palm-ui-audio-player/);
   await expect(first.locator('#keep')).toHaveText('Caller content');
   await expect(b.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
@@ -50,4 +57,12 @@ test('Palm Audio view teardown preserves shared playback and caller-owned theme 
   });
   expect(duplicate).toBe('Audio view is already mounted');
   await expect(a).toHaveCount(1);
+  // A remounted view must not have inherited a stale listener or destroyed
+  // the caller-owned transport. Its user controls must still work.
+  await a.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect.poll(async () => (await read()).status).toBe('playing');
+  await expect.poll(async () => (await read()).currentTime).toBeGreaterThan(paused + 0.1);
+  await a.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect.poll(async () => (await read()).status).toBe('paused');
+  } finally { await retained.dispose(); await oldPause.dispose(); }
 });
