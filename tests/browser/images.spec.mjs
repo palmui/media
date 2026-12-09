@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/images.html');await expect(page.locator('body')).toHaveAttribute('data-ready','true');});
 test('reveal previews mouse but not touch, pins on keyboard, rejects controlled changes and ignores stale image errors',async({page})=>{
  const button=page.getByRole('button',{name:'Color Image'});await expect(button.locator('img')).toHaveCount(2);

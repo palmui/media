@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './coverage-fixture.mjs';
 
 const providers=[
  {name:'youtube',url:'https://www.youtube.com/iframe_api',source:'https://youtu.be/jNQXAC9IVRw',key:'YT'},

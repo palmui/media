@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from '../tests/browser/coverage-fixture.mjs'
 
 const rows = '.palm-ui-video-playlist__row'
 const selected = rows + '[aria-current="true"]'

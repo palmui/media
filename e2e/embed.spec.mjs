@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from '../tests/browser/coverage-fixture.mjs'
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://www.youtube-nocookie.com/**', route => route.fulfill({ contentType:'text/html', body:'<html>Video</html>' }))
