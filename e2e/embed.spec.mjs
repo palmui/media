@@ -61,21 +61,33 @@ test('Plyr fallback, deadline, and disposal ignore stale asynchronous loads', as
     const a = media.mountVideoPlayer(host,{source:src,title:'A',mode:'plyr',loadPlyr:async () => {throw Error('offline')}})
     const first = await a.ready
     a.destroy()
-    let resolveLoad
+    let resolveLoad, loads=0, constructed=0
     const waiting = new Promise(resolve => {resolveLoad=resolve})
-    const b = media.mountVideoPlayer(host,{source:src,title:'B',mode:'plyr',startupTimeoutMs:30,loadPlyr:()=>waiting})
+    const runtime={Plyr:class {constructor(){constructed++} once(){} destroy(){}},loadProviderSdk:async()=>true}
+    const turn=()=>new Promise(resolve=>setTimeout(resolve,0))
+    const b = media.mountVideoPlayer(host,{source:src,title:'B',mode:'plyr',startupTimeoutMs:30,loadPlyr:()=>{loads++;return waiting}})
+    const pending=b.element.inert
     const second = await b.ready
-    resolveLoad({Plyr:class {constructor(){throw Error('stale')}},loadProviderSdk:async()=>true})
+    const native=b.element.querySelector('video')
+    const before={inert:b.element.inert,source:native?.getAttribute('src'),label:native?.getAttribute('aria-label')}
+    resolveLoad(runtime)
+    // Let the obsolete runtime settle while the native fallback remains alive.
+    await turn()
+    const retained=native===b.element.querySelector('video')&&native.isConnected
     const count = b.element.querySelectorAll('video').length
+    b.setTitle('Fallback title')
+    const title=native.getAttribute('aria-label')
     b.destroy()
+    const released=!native.isConnected&&!native.hasAttribute('src')
     let settle
-    const c = media.mountVideoPlayer(host,{source:src,title:'C',mode:'plyr',loadPlyr:()=>new Promise(resolve=>{settle=resolve})})
+    const c = media.mountVideoPlayer(host,{source:src,title:'C',mode:'plyr',loadPlyr:()=>{loads++;return new Promise(resolve=>{settle=resolve})}})
     c.destroy()
-    settle({Plyr:class {constructor(){throw Error('disposed')}},loadProviderSdk:async()=>true})
     const third = await c.ready
-    return {first,second,third,count,children:host.children.length}
+    settle(runtime)
+    await turn()
+    return {first,second,third,pending,before,retained,count,title,released,loads,constructed,children:host.children.length}
   })
-  expect(result).toEqual({first:'native',second:'native',third:'disposed',count:1,children:1})
+  expect(result).toEqual({first:'native',second:'native',third:'disposed',pending:true,before:{inert:false,source:'/preview.mp4',label:'B'},retained:true,count:1,title:'Fallback title',released:true,loads:2,constructed:0,children:1})
 })
 
 test('injected Plyr shares player lifecycle, updates and focus', async ({page}) => {
