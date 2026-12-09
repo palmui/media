@@ -177,7 +177,10 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
       if (restore && focusIsLost(host)) trigger?.focus({ preventScroll: true })
       return
     }
-    if (active) return
+    startPlayer()
+  }
+  function startPlayer(): VideoPlayerBinding | undefined {
+    if (destroyed || !source || active) return
     unavailable = false
     active = true
     pending = (options.mode ?? 'native') === 'plyr'
@@ -189,6 +192,8 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
     })
     player = binding
     if (!pending && hadFocus) binding.focus()
+    // Focus transfer can synchronously stop, replace or destroy this player.
+    if (destroyed || player !== binding) return
     syncPresentation()
     void binding.ready.then(result => {
       if (destroyed || player !== binding) return
@@ -202,9 +207,11 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
         const transfer = trigger !== undefined && localActiveElement(host) === trigger
         pending = false
         if (transfer) binding.focus()
+        if (destroyed || player !== binding) return
         syncPresentation()
       }
     })
+    return binding
   }
   function activate(eventObject: MouseEvent) {
     if (destroyed || eventObject.currentTarget !== trigger || !source || active) return
@@ -218,9 +225,8 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
     if (currentOptions.onRequestPlay?.(event) === false || destroyed || options !== currentOptions || active) return
     const onActiveChange = options.onActiveChange
     const onPlay = options.onPlay
-    setActive(true)
-    const activated = player
-    if (destroyed || !active || !activated) return
+    const activated = startPlayer()
+    if (destroyed || !active || !activated || player !== activated) return
     onActiveChange?.(true)
     if (!destroyed && active && player === activated) onPlay?.(event)
   }

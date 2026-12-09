@@ -195,3 +195,43 @@ for(const action of ['constructor','playing','error','normal']){
    destroyed:1,lateSubscriptions:0,remaining:1,preserved:true,owned:0});
  });
 }
+
+for(const mode of ['document','open','closed']){
+ for(const action of ['replace','restart','destroy','rename']){
+  test('video focus transfer respects synchronous '+action+' in '+mode,async({page})=>{
+   const errors=[];page.on('pageerror',error=>errors.push(error.message));
+   await page.route('**/*.mp4',route=>route.fulfill({status:404,body:''}));
+   const result=await page.evaluate(async({mode,action})=>{
+    const {mountVideoEmbed}=window.api;
+    const outer=document.createElement('div');document.body.append(outer);
+    const tree=mode==='document'?outer:outer.attachShadow({mode});
+    const host=document.createElement('div');tree.append(host);
+    const events=[];let entered=false;
+    const options={src:'/first.mp4',provider:'file',title:'First',
+     onActiveChange:active=>events.push(['active',active]),
+     onPlay:event=>events.push(['play',event.src])};
+    const binding=mountVideoEmbed(host,options);
+    try{
+     host.addEventListener('focusin',event=>{
+      if(entered||event.target.localName!=='video')return;entered=true;
+      if(action==='replace')binding.update({...options,src:'/second.mp4',active:true});
+      if(action==='restart'){binding.setActive(false);binding.setActive(true);}
+      if(action==='destroy')binding.destroy();
+      if(action==='rename')binding.update({...options,title:'Renamed'});
+     });
+     host.querySelector('button').click();
+     await Promise.resolve();
+     return {entered,active:binding.active,events,videos:host.querySelectorAll('video').length,
+      source:host.querySelector('video')?.getAttribute('src')??null,
+      title:host.querySelector('video')?.getAttribute('aria-label')??null,
+      detachedCover:!binding.element.isConnected&&Boolean(binding.element.querySelector('button'))};
+    }finally{binding.destroy();outer.remove();}
+   },{mode,action});
+   expect(result).toEqual({entered:true,active:action!=='destroy',
+    events:action==='rename'?[['active',true],['play','/first.mp4']]:[],
+    videos:action==='destroy'?0:1,source:action==='destroy'?null:action==='replace'?'/second.mp4':'/first.mp4',
+    title:action==='destroy'?null:action==='rename'?'Renamed':'First',detachedCover:false});
+   expect(errors).toEqual([]);
+  });
+ }
+}
