@@ -4,26 +4,33 @@ test('reveal previews mouse but not touch, pins on keyboard, rejects controlled 
  const button=page.getByRole('button',{name:'Color Image'}),images=button.locator('img');
  const read=()=>page.evaluate(()=>({state:window.api.reveal.getSnapshot(),events:window.api.events}));
  await expect(images).toHaveCount(2);
- expect(await images.evaluateAll(nodes=>Promise.all(nodes.map(async el=>{await el.decode();return [el.naturalWidth,el.naturalHeight]})))).toEqual([[100,100],[100,100]]);
+ await button.scrollIntoViewIfNeeded();
+ // The color layer is fully clipped before reveal. A lazy image is not
+ // guaranteed to start loading until that layer has a visible intersection.
+ const dimensions=()=>images.evaluateAll(nodes=>nodes.map(el=>[el.complete,el.naturalWidth,el.naturalHeight]));
+ await expect.poll(()=>button.locator('.palm-ui-image-color-reveal__image--base').evaluate(el=>[el.complete,el.naturalWidth,el.naturalHeight])).toEqual([true,100,100]);
  await button.dispatchEvent('pointerenter',{pointerType:'touch',buttons:0});await expect(button).not.toHaveAttribute('data-preview');
  await button.dispatchEvent('pointerenter',{pointerType:'pen',buttons:1});await expect(button).not.toHaveAttribute('data-preview');
  expect(await read()).toEqual({state:{pinned:false,hovered:false,fallback:false},events:[]});
  await button.dispatchEvent('pointerenter',{pointerType:'mouse',buttons:0});await expect(button).toHaveAttribute('data-preview','true');
  expect(await read()).toEqual({state:{pinned:false,hovered:true,fallback:false},events:[]});
+ await expect.poll(dimensions).toEqual([[true,100,100],[true,100,100]]);
  await button.dispatchEvent('pointercancel',{pointerType:'mouse'});await expect(button).not.toHaveAttribute('data-preview');
  await button.focus();await page.keyboard.press('Space');await expect(button).toHaveAttribute('aria-pressed','true');
  expect(await read()).toEqual({state:{pinned:true,hovered:false,fallback:false},events:[true]});
  await page.evaluate(()=>window.api.reveal.update({controlled:true}));await page.keyboard.press('Enter');await expect(button).toHaveAttribute('aria-pressed','true');
  expect(await read()).toEqual({state:{pinned:true,hovered:false,fallback:false},events:[true,false]});
- const replacement=await page.evaluate(async()=>{
+ const replacement=await page.evaluate(()=>{
   const {reveal,src}=window.api,old=[...reveal.element.querySelectorAll('img')];
   reveal.update({src:src+'#new'});
   const current=[...reveal.element.querySelectorAll('img')];
-  await Promise.all(current.map(img=>img.decode()));
   for(const image of old)image.dispatchEvent(new Event('error'));
-  return {detached:old.every(img=>!img.isConnected),retained:current.every((img,i)=>reveal.element.querySelectorAll('img')[i]===img),dimensions:current.map(img=>[img.naturalWidth,img.naturalHeight])};
+  return {detached:old.every(img=>!img.isConnected),retained:current.length===2&&current.every((img,i)=>reveal.element.querySelectorAll('img')[i]===img)};
  });
- expect(replacement).toEqual({detached:true,retained:true,dimensions:[[100,100],[100,100]]});
+ expect(replacement).toEqual({detached:true,retained:true});
+ await button.dispatchEvent('pointerenter',{pointerType:'mouse',buttons:0});
+ await expect.poll(dimensions).toEqual([[true,100,100],[true,100,100]]);
+ await button.dispatchEvent('pointerleave',{pointerType:'mouse'});
  await expect(button).not.toHaveAttribute('data-fallback');await expect(button).toHaveAttribute('aria-pressed','false');
  expect(await read()).toEqual({state:{pinned:false,hovered:false,fallback:false},events:[true,false]});
  await page.evaluate(()=>window.api.reveal.update({src:'javascript:alert(1)'}));await expect(button).toHaveAttribute('data-fallback','true');await expect(images).toHaveCount(0);
