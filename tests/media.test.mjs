@@ -136,3 +136,30 @@ test('iframe teardown leaves caller markup and late operations do nothing', () =
   assert.deepEqual(children,[{unrelated:true}])
   assert.deepEqual(events,['remove'])
 })
+
+test('duration formatting preserves both sides of minute and hour boundaries',()=>{
+ const cases=[
+  [0.999,'0:00'],[1,'0:01'],[9,'0:09'],[60.999,'1:00'],[3599.999,'59:59'],[3600,'1:00:00'],[3601,'1:00:01'],[3660,'1:01:00'],[86400,'24:00:00'],
+  ['PT1M','1:00'],['PT60M','1:00:00'],['PT1H','1:00:00'],['PT59.9S','0:59'],[' PT2H3M4S ','2:03:04'],['PT0H0M0S','0:00'],
+ ];
+ for(const [input,expected] of cases)assert.equal(formatVideoDuration(input),expected,String(input));
+ for(const input of ['','PT-1S','PT1.5M','PT1S2M','PT1M2M','PT1H trailing','P1DT1H','PTInfinityS','PT'+ '9'.repeat(310)+'S'])assert.equal(formatVideoDuration(input),undefined,input);
+});
+test('playlist rows keep exact source precedence, item identity and zero duration',()=>{
+ const records=Object.freeze([
+  Object.freeze({id:'explicit',title:'Explicit',src:youtubeSource.src,thumbnail:'/thumb.png',poster:'/poster.png',duration:0}),
+  Object.freeze({id:'poster',title:'Poster',src:youtubeSource.src,thumbnail:'',poster:'/poster.png',duration:60}),
+  Object.freeze({id:'provider',title:'Provider',src:youtubeSource.src,thumbnail:'',poster:'',duration:'PT1H'}),
+  Object.freeze({id:'file',title:'File',src:'/preview.mp4',duration:NaN}),
+ ]);
+ const rows=videoPlaylistRows(records);
+ assert.deepEqual(rows.map(row=>[row.thumbnail,row.duration]),[['/thumb.png','0:00'],['/poster.png','1:00'],[youtubeSource.poster,'1:00:00'],[undefined,undefined]]);
+ rows.forEach((row,index)=>assert.equal(row.item,records[index]));
+ assert.deepEqual(videoPlaylistRows([]),[]);
+ assert.equal(activeVideoItem(records,'file'),records[3]);
+ assert.equal(activeVideoItem(records,undefined),records[0]);
+ assert.equal(activeVideoItem(records,'missing'),records[0]);
+ let observed=[];
+ assert.equal(videoPlaylistCountLabel(4,count=>{observed.push(count);return ''}),'');
+ assert.deepEqual(observed,[4]);
+});
