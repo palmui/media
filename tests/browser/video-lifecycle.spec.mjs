@@ -113,3 +113,44 @@ for (const mode of ['open','closed']) {
   expect(result).toEqual({retained:true,fallback:true,empty:true,untouched:true,clean:true});
  });
 }
+
+for(const mode of ['document','open','closed']) {
+ for(const action of ['invalid','replace','destroy','rename','programmatic']) {
+  test('cover activation respects synchronous focus-driven '+action+' in '+mode,async({page})=>{
+   const errors=[];
+   page.on('pageerror',error=>errors.push(error.message));
+   const result=await page.evaluate(async({mode,action})=>{
+    const {mountVideoEmbed}=window.api;
+    const outer=document.createElement('div');document.body.append(outer);
+    const tree=mode==='document'?outer:outer.attachShadow({mode});
+    const host=document.createElement('div');tree.append(host);
+    const events=[];
+    const options={src:'https://youtu.be/jNQXAC9IVRw',title:'Original',
+     onRequestPlay(event){events.push(['request',event.src]);},
+     onActiveChange(active){events.push(['active',active]);},
+     onPlay(event){events.push(['play',event.src]);}};
+    const binding=mountVideoEmbed(host,options);
+    try{
+     const button=host.querySelector('button');
+     button.addEventListener('focus',()=>{
+      if(action==='invalid')binding.update({...options,src:''});
+      if(action==='replace')binding.update({...options,src:'https://youtu.be/dQw4w9WgXcQ'});
+      if(action==='destroy')binding.destroy();
+      if(action==='rename')binding.update({...options,title:'Renamed'});
+      if(action==='programmatic')binding.setActive(true);
+     },{once:true});
+     // Programmatic activation must obey the same contract even when it
+     // needs to focus the cover before forwarding the play request.
+     button.click();
+     await new Promise(resolve=>requestAnimationFrame(resolve));
+     return {active:binding.active,events,frames:host.querySelectorAll('iframe').length,title:host.querySelector('iframe')?.title??null};
+    }finally{binding.destroy();outer.remove();}
+   },{mode,action});
+   const activated=action==='rename'||action==='programmatic';
+   expect(result).toEqual({active:activated,
+    events:action==='rename'?[['request','https://youtu.be/jNQXAC9IVRw'],['active',true],['play','https://youtu.be/jNQXAC9IVRw']]:[],
+    frames:activated?1:0,title:action==='rename'?'Renamed':action==='programmatic'?'Original':null});
+   expect(errors).toEqual([]);
+  });
+ }
+}

@@ -37,6 +37,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
   let options = initial
   let source = resolveVideoSource(options.src, options.provider)
   let active = false
+  let sourceRevision = 0
   let pending = false
   let destroyed = false
   let unavailable = false
@@ -207,7 +208,11 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
   }
   function activate(eventObject: MouseEvent) {
     if (destroyed || eventObject.currentTarget !== trigger || !source || active) return
-    trigger?.focus({ preventScroll: true })
+    const button = trigger
+    const revision = sourceRevision
+    button?.focus({ preventScroll: true })
+    // Focus listeners may synchronously replace or destroy the playback surface.
+    if (destroyed || active || !source || trigger !== button || revision !== sourceRevision) return
     const event = { provider: source.provider, src: options.src }
     const currentOptions = options
     if (currentOptions.onRequestPlay?.(event) === false || destroyed || options !== currentOptions || active) return
@@ -226,6 +231,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
       || (next.mode ?? 'native') !== (options.mode ?? 'native')
     const restore = changed && focusInsidePlayer()
     if (changed) {
+      sourceRevision++
       stopPlayer()
       unavailable = false
     }
