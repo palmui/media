@@ -6,7 +6,7 @@ Native VideoEmbed, VideoPlaylist, VideoCard, ImageColorReveal, ExpandingGallery 
 
 Source-package documentation for 0.1.0; registry availability is not assumed. Obtain compatible source-built archives of core, tokens, styles, modal and media; the [gallery bootstrap](https://github.com/palmui/palmui.github.io/blob/main/scripts/bootstrap.mjs) records the pinned dependency set and packaging order. Install the matching archives in the consumer application.
 
-Use a CSS-aware bundler for Plyr mode. Add `@palmui/modal/styles.css` for modal video playback and the independent Audio engine/styles for audio views.
+Use a CSS-aware bundler for Plyr mode. The built-in adapter resolves its control icons from the packaged `dist/plyr.svg` with `new URL(..., import.meta.url)`. Serve the sprite with the JavaScript assets on the same origin to avoid the default Plyr CDN request. Add `@palmui/modal/styles.css` for modal video playback and the independent Audio engine/styles for audio views.
 
 Native consumers support Node 20.19 and later. Plyr 3.8.5 is an optional dependency and an optional peer so npm can omit it on unsupported engines and Vite can resolve a native-only build. To use the built-in Plyr integration, build on Node `^22.18.0 || >=24.11.0` with optional dependencies enabled. With Plyr absent, a rejected lazy import falls back to native playback. The `loadPlyr` adapter contract describes only the constructor, instance methods and SDK loader used by Media.
 

@@ -76,7 +76,7 @@
     "plyr": { "optional": true }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/copy-plyr-assets.mjs",
     "test": "npm run build && node --test tests/*.test.mjs",
     "test:coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include=\"dist/*.js\" --test-coverage-include=\"dist/**/*.js\" tests/*.test.mjs",
     "prepack": "npm run build",

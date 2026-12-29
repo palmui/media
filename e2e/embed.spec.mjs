@@ -143,3 +143,29 @@ test('actual Plyr module loads lazily for native files', async ({page}) => {
   await expect(page.locator('.plyr')).toHaveCount(0)
   await expect(page.locator('#unrelated')).toBeVisible()
 })
+
+test('a local file gets working Plyr control icons with external requests blocked', async ({page}) => {
+  const external = [], errors = [], sprites = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('request', request => { if (request.url().endsWith('.svg')) sprites.push(request.url()) })
+  await page.route('https://**', route => {
+    external.push(route.request().url())
+    return route.abort()
+  })
+  // Keep the file pending while checking the controls, independent of codec support.
+  await page.route('**/preview.mp4', () => {})
+  await page.evaluate(() => {
+    window.embed = media.mountVideoEmbed(host,{src:'/preview.mp4',title:'Plyr file',mode:'plyr'})
+  })
+  await expect(page.locator('.plyr')).toHaveCount(0)
+  expect(sprites).toEqual([])
+  await page.getByRole('button',{name:'Play video: Plyr file'}).click()
+  await expect(page.locator('.plyr')).toHaveCount(1,{timeout:10000})
+  const icon = page.locator('.plyr__controls [data-plyr="play"] svg:visible use').first()
+  await expect.poll(() => icon.evaluate(el => el.getBBox().width)).toBeGreaterThan(0)
+  expect(external).toEqual([])
+  expect(errors).toEqual([])
+  await page.evaluate(() => embed.destroy())
+  await expect(page.locator('.plyr')).toHaveCount(0)
+  await expect(page.locator('#unrelated')).toBeVisible()
+})

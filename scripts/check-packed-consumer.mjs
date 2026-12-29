@@ -1,5 +1,6 @@
+import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { build } from 'vite'
 
@@ -10,6 +11,11 @@ const options = { cwd, stdio: 'inherit' }
 writeFileSync(join(cwd, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
 const packs = ['core', 'tokens', 'styles', 'modal', 'media'].map(name => join(archives, 'palmui-' + name + '-0.1.0.tgz'))
 execFileSync('npm', ['install', '--engine-strict', '--strict-peer-deps', '--ignore-scripts', '--no-fund', '--no-audit', ...packs], options)
+
+const installed = join(cwd, 'node_modules/@palmui/media/dist')
+const player = import.meta.resolve('plyr')
+assert.deepEqual(readFileSync(join(installed, 'plyr.svg')), readFileSync(new URL('plyr.svg', player)))
+assert.deepEqual(readFileSync(join(installed, 'plyr-LICENSE.md')), readFileSync(new URL('../LICENSE.md', player)))
 
 const entry = `
 import { mountImageColorReveal } from '@palmui/media'
