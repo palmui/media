@@ -39,10 +39,12 @@ function assertUniqueItems(items: readonly VideoPlaylistItem[]) {
   }
 }
 
-/** Reveal a selected row inside the playlist viewport, never scroll the surrounding page. */
-export function revealVideoPlaylistRow(viewport: HTMLElement, row: HTMLElement, layout: VideoPlaylistLayout) {
+/** Keep browsing focus visible during layout changes. Explicit selection still reveals its row. */
+export function revealVideoPlaylistRow(viewport: HTMLElement, row: HTMLElement, layout: VideoPlaylistLayout, preserveFocus = false) {
+  const focused = preserveFocus ? localActiveElement(viewport) : null
+  const targetRow = focused && viewport.contains(focused) && focused.matches('.' + prefix + '__row') ? focused : row
   const bounds = viewport.getBoundingClientRect()
-  const target = row.getBoundingClientRect()
+  const target = targetRow.getBoundingClientRect()
   if (layout === 'bottom') {
     if (target.left < bounds.left) viewport.scrollLeft += target.left - bounds.left
     else if (target.right > bounds.right) viewport.scrollLeft += target.right - bounds.right
@@ -85,24 +87,22 @@ export function mountVideoPlaylist(host: HTMLElement, initial: VideoPlaylistOpti
   let embed: VideoEmbedBinding | undefined
   let destroyed = false
   let rendering = false
+  let revision = 0
   const rows = new Map<string, Row>()
   const failed = new Set<string>()
 
-  function reveal() {
+  function reveal(preserveFocus = true) {
     if (destroyed || rendering || !active) return
     const row = rows.get(active.id)
-    if (row && list.isConnected) revealVideoPlaylistRow(list, row.button, options.layout ?? 'side')
+    if (row && list.isConnected) revealVideoPlaylistRow(list, row.button, options.layout ?? 'side', preserveFocus)
   }
   const Observer = document.defaultView?.ResizeObserver
-  const observer = Observer ? new Observer(reveal) : undefined
+  const observer = Observer ? new Observer(() => reveal()) : undefined
 
   function select(id: string) {
     if (destroyed || !rows.has(id) || id === active?.id) return
     const onChange = options.onChange
-    if (options.modelValue === undefined) {
-      local = id
-      render()
-    }
+    if (options.modelValue === undefined && !commit(options, id)) return
     onChange?.(id)
   }
 
@@ -150,8 +150,8 @@ export function mountVideoPlaylist(host: HTMLElement, initial: VideoPlaylistOpti
     button.append(marker, name, thumbnail)
     li.append(button)
     const row: Row = { li, button, marker, name, thumbnail, badge, image: undefined, fallback: undefined, url: undefined, selected: false }
-    button.addEventListener('click', () => {
-      if (rows.get(id) === row) select(id)
+    button.addEventListener('click', event => {
+      if (!event.defaultPrevented && rows.get(id) === row) select(id)
     })
     return row
   }
@@ -188,7 +188,20 @@ export function mountVideoPlaylist(host: HTMLElement, initial: VideoPlaylistOpti
     return result
   }
 
-  function render(prepared = videoPlaylistRows(options.items), countLabel = videoPlaylistCountLabel(options.items.length, options.formatCount)) {
+  function commit(next: VideoPlaylistOptions, selection = local) {
+    const before = revision
+    const prepared = videoPlaylistRows(next.items)
+    const countLabel = videoPlaylistCountLabel(next.items.length, next.formatCount)
+    // The formatter may destroy the playlist or commit newer options synchronously.
+    if (destroyed || before !== revision) return false
+    const current = ++revision
+    options = next
+    local = selection
+    render(prepared, countLabel)
+    return !destroyed && current === revision
+  }
+
+  function render(prepared: readonly VideoPlaylistRow[], countLabel: string) {
     const focused = localActiveElement(host)
     const focusedRow = Array.from(rows.values()).find(row => row.button === focused)
     const focusedEmbed = Boolean(focused && embed?.element.contains(focused))
@@ -250,12 +263,12 @@ export function mountVideoPlaylist(host: HTMLElement, initial: VideoPlaylistOpti
         target.focus({ preventScroll: true })
       }
     } finally { rendering = false }
-    reveal()
+    reveal(previousId === active?.id)
   }
 
   try {
     host.append(root)
-    render()
+    commit(initial)
     observer?.observe(list)
     observer?.observe(root)
   } catch (error) {
@@ -270,10 +283,7 @@ export function mountVideoPlaylist(host: HTMLElement, initial: VideoPlaylistOpti
     update(next) {
       if (destroyed) return
       assertUniqueItems(next.items)
-      const prepared = videoPlaylistRows(next.items)
-      const countLabel = videoPlaylistCountLabel(next.items.length, next.formatCount)
-      options = next
-      render(prepared, countLabel)
+      commit(next)
     },
     destroy() {
       if (destroyed) return

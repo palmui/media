@@ -37,6 +37,7 @@
 .palm-ui-video-playlist__count,
 .palm-ui-video-playlist__empty {
   color: var(--palm-color-text-muted);
+  overflow-wrap: anywhere;
   font: var(--palm-font-size-sm)/var(--palm-font-leading-body) var(--palm-font-family-sans);
 }
 
@@ -160,6 +161,19 @@
 .palm-ui-video-playlist[data-layout="bottom"] .palm-ui-video-playlist__thumbnail { grid-area: 1 / 1 / 2 / -1; }
 .palm-ui-video-playlist[data-layout="bottom"] .palm-ui-video-playlist__marker { grid-area: 2 / 1; margin-block-start: 2px; }
 .palm-ui-video-playlist[data-layout="bottom"] .palm-ui-video-playlist__name { grid-area: 2 / 2; }
+
+@container palm-ui-video-playlist (inline-size < 15rem) {
+  .palm-ui-video-playlist[data-layout="side"] .palm-ui-video-playlist__row {
+    grid-template-columns: 1rem minmax(0, 1fr);
+  }
+  .palm-ui-video-playlist[data-layout="side"] .palm-ui-video-playlist__thumbnail {
+    grid-area: 1 / 1 / 2 / -1;
+    inline-size: min(100%, 5rem);
+    justify-self: center;
+  }
+  .palm-ui-video-playlist[data-layout="side"] .palm-ui-video-playlist__marker { grid-area: 2 / 1; }
+  .palm-ui-video-playlist[data-layout="side"] .palm-ui-video-playlist__name { grid-area: 2 / 2; }
+}
 
 @container palm-ui-video-playlist (inline-size >= 36rem) {
   .palm-ui-video-playlist[data-layout="side"] .palm-ui-video-playlist__layout:has(> .palm-ui-video-embed) {

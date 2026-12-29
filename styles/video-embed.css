@@ -116,6 +116,22 @@
   pointer-events: none;
 }
 
+/* Reserve a bottom strip for the time without resizing the frame on activation. */
+@container (inline-size < 12rem) {
+  .palm-ui-video-embed__frame:has(> .palm-ui-video-embed__duration) .palm-ui-video-embed__play {
+    inset-block-end: 1.5rem;
+  }
+  .palm-ui-video-embed__frame:has(> .palm-ui-video-embed__duration) .palm-ui-video-embed__play-face {
+    --palm-ui-video-embed-play-size: min(var(--palm-space-12), 26cqi);
+  }
+  .palm-ui-video-embed__play-face svg { inline-size: min(var(--palm-space-5), 15cqi); }
+  .palm-ui-video-embed__duration {
+    inset-inline-end: var(--palm-space-1);
+    inset-block-end: var(--palm-space-1);
+    padding: 0 var(--palm-space-1);
+  }
+}
+
 .palm-ui-video-embed__status {
   position: absolute;
   inset: 0;

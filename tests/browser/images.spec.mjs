@@ -73,18 +73,27 @@ test('gallery keyboard selection, stable keyed rows, controlled updates and safe
 });
 test('failed panel images fall back together and stale source failures cannot remove replacements',async({page})=>{
  const root=page.locator('.palm-ui-expanding-gallery');
- const result=await page.evaluate(async()=>{
-  const {gallery,items,src}=window.api,old=gallery.element.querySelector('img');
+ const ready=async count=>expect.poll(()=>root.locator('img').evaluateAll(nodes=>nodes.map(img=>[img.complete,img.naturalWidth,img.naturalHeight])))
+   .toEqual(Array(count).fill([true,100,100]));
+ const old=await root.locator('img').first().elementHandle();
+ await page.evaluate(()=>{
+  const {gallery,items,src}=window.api;
   gallery.update({items:items.map(item=>({...item,image:src+'#changed'}))});
+ });
+ await ready(3);
+ const result=await old.evaluate(async old=>{
+  const {gallery}=window.api;
   const current=[...gallery.element.querySelectorAll('img')];
   await Promise.all(current.map(img=>img.decode()));
   old.dispatchEvent(new Event('error'));
   return {oldDetached:!old.isConnected,retained:current.every((img,i)=>gallery.element.querySelectorAll('img')[i]===img),sizes:current.map(img=>[img.naturalWidth,img.naturalHeight])};
  });
+ await old.dispose();
  expect(result).toEqual({oldDetached:true,retained:true,sizes:[[100,100],[100,100],[100,100]]});
  await expect(root.locator('img')).toHaveCount(3);
  await page.evaluate(()=>window.api.gallery.element.querySelector('img').dispatchEvent(new Event('error')));
  await expect(root.locator('img')).toHaveCount(0);
  await page.evaluate(()=>window.api.gallery.update({items:window.api.items}));await expect(root.locator('img')).toHaveCount(2);
+ await ready(2);
  expect(await root.locator('img').evaluateAll(nodes=>Promise.all(nodes.map(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]})))).toEqual([[100,100],[100,100]]);
 });

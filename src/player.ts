@@ -4,7 +4,25 @@ import { resolveVideoSource, type VideoSource } from './source.js'
 import type { VideoEmbedMode, VideoEmbedRatio } from './types.js'
 
 export type VideoPlayerResult = 'native' | 'plyr' | 'disposed' | 'unavailable'
-export type PlyrRuntime = typeof import('./plyr-runtime.js')
+function plyrOptions(title: string, ratio: VideoEmbedRatio) {
+  return {
+    title, ratio, autoplay: true, autopause: false,
+    controls: ['play-large', 'play', 'progress', 'current-time', 'mute', 'volume', 'captions', 'fullscreen'],
+    youtube: { noCookie: true },
+    vimeo: { referrerPolicy: 'strict-origin-when-cross-origin' },
+  } satisfies Plyr.Options & { title: string }
+}
+
+/** Structural boundary so native-only consumers do not need the optional package's declarations. */
+export interface PlyrRuntime {
+  readonly Plyr: new (target: HTMLElement, config: ReturnType<typeof plyrOptions>) => {
+    ratio?: string
+    once(event: 'playing' | 'error' | 'ready', callback: () => void): void
+    destroy(): void
+  }
+  readonly loadProviderSdk: typeof import('./provider-sdk.js').loadProviderSdk
+}
+
 export interface VideoPlayerOptions {
   readonly source: VideoSource
   readonly title: string
@@ -40,7 +58,7 @@ export function mountVideoPlayer(host: HTMLElement, options: VideoPlayerOptions)
   scope.inert = mode === 'plyr'
   host.append(scope)
   const abort = new AbortController()
-  let player: Plyr | undefined
+  let player: InstanceType<PlyrRuntime['Plyr']> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
   let result: VideoPlayerResult | undefined
@@ -110,18 +128,15 @@ export function mountVideoPlayer(host: HTMLElement, options: VideoPlayerOptions)
         if (hash) target.dataset.plyrEmbedHash = hash
       }
       scope.append(target)
-      const config: Plyr.Options & { title: string } = {
-        title, ratio, autoplay: true, autopause: false,
-        controls: ['play-large', 'play', 'progress', 'current-time', 'mute', 'volume', 'captions', 'fullscreen'],
-        youtube: { noCookie: true },
-        vimeo: { referrerPolicy: 'strict-origin-when-cross-origin' },
-      }
+      const config = plyrOptions(title, ratio)
       const instance = new runtime.Plyr(target, config)
       player = instance
       // Construction can synchronously re-enter the binding (including destroy).
       // A late instance must still be owned and released, exactly once.
       if (disposed || result !== undefined) { clearPlayer(); return }
       const current = () => !disposed && player === instance
+      if (ratio !== config.ratio) instance.ratio = ratio
+      if (!current()) return
       const reveal = () => { if (current()) { applyTitle(); settle('plyr') } }
       instance.once('playing', reveal)
       if (!current()) return

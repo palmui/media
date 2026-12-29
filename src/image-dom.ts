@@ -1,4 +1,5 @@
 import { expandedGalleryId, galleryFocusIndex, imagePreviewPointer, imageRevealLabel, resolveImageSource, validateGalleryItems, type ExpandingGalleryItem, type ExpandingGalleryProps, type ImageColorRevealProps } from './image-model.js';
+import { focusIsLost, localIdExists } from './focus.js';
 
 function el<K extends keyof HTMLElementTagNameMap>(document:Document,tag:K,cls=''):HTMLElementTagNameMap[K]{const node=document.createElement(tag);node.className=cls;return node;}
 function flag(node:Element,name:string,on:boolean){if(on)node.setAttribute(name,'true');else node.removeAttribute(name);}
@@ -13,7 +14,7 @@ function activeElement(host:HTMLElement){return (host.getRootNode() as Document|
 const imageHosts=new WeakSet<HTMLElement>(),galleryHosts=new WeakSet<HTMLElement>();
 function requireHost(host:HTMLElement,owners:WeakSet<HTMLElement>){if(!host.isConnected||!host.ownerDocument.defaultView||owners.has(host))throw new Error('Image component requires a connected, unbound host');}
 let sequence=0;
-function id(document:Document){let value:string;do{value='palm-ui-gallery-description-'+ ++sequence;}while(document.getElementById(value));return value;}
+function id(host:HTMLElement){let value:string;do{value='palm-ui-gallery-description-'+ ++sequence;}while(localIdExists(host,value));return value;}
 // Tabler photo-off, v3.51.0 (MIT).
 const fallbackPaths=["M15 8h.01","M7 3h11a3 3 0 0 1 3 3v11m-.856 3.099a2.991 2.991 0 0 1 -2.144 .901h-12a3 3 0 0 1 -3 -3v-12c0 -.845 .349 -1.608 .91 -2.153","M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5","M16.33 12.338c.574 -.054 1.155 .166 1.67 .662l3 3","M3 3l18 18"];
 function photoOff(document:Document){
@@ -67,7 +68,7 @@ export function mountImageColorReveal(host:HTMLElement,initial:NativeImageColorR
   function setPinned(value:boolean){if(!disposed){pinned=value;render();}}
   function enter(event:PointerEvent){if(imagePreviewPointer(event)){hovered=true;render();}}
   function leave(){if(hovered){hovered=false;render();}}
-  function click(){if(disposed)return;const next=!pinned;if(!options.controlled)setPinned(next);options.onChange?.(next);}
+  function click(event:MouseEvent){if(disposed||event.defaultPrevented)return;const next=!pinned;if(!options.controlled)setPinned(next);options.onChange?.(next);}
   try{
     imageHosts.add(host);host.append(root);root.addEventListener('pointerenter',enter);root.addEventListener('pointerleave',leave);root.addEventListener('pointercancel',leave);root.addEventListener('click',click);load();
   }catch(error){root.remove();imageHosts.delete(host);throw error;}
@@ -105,9 +106,10 @@ export function mountExpandingGallery(host:HTMLElement,initial:NativeExpandingGa
   const root=el(document,'div','palm-ui-expanding-gallery'),viewport=el(document,'div','palm-ui-expanding-gallery__viewport'),group=el(document,'div','palm-ui-expanding-gallery__panels');
   root.tabIndex=-1;group.setAttribute('role','group');viewport.append(group);root.append(viewport);
   const rows=new Map<string,PanelView>(),nodes=new WeakMap<Element,PanelView>(),failed=new Set<string>();
+  let restoring:HTMLButtonElement|undefined;
   function makePanel(item:ExpandingGalleryItem):PanelView {
     const node=el(document,'button','palm-ui-expanding-gallery__panel'),caption=el(document,'span','palm-ui-expanding-gallery__caption'),title=el(document,'span','palm-ui-expanding-gallery__title'),detail=el(document,'span','palm-ui-expanding-gallery__detail'),description=el(document,'span','palm-ui-expanding-gallery__description');
-    node.type='button';description.id=id(document);detail.append(description);caption.append(title);node.append(caption);
+    node.type='button';description.id=id(host);detail.append(description);caption.append(title);node.append(caption);
     const row={node,caption,title,detail,description,item,source:undefined,photo:undefined};nodes.set(node,row);return row;
   }
   const expanded=()=>expandedGalleryId(options.items,value);
@@ -139,12 +141,11 @@ export function mountExpandingGallery(host:HTMLElement,initial:NativeExpandingGa
     }
     for(const [key,row] of rows)if(!keep.has(key)){row.node.remove();rows.delete(key);}
     if(options.items.length){if(root.parentNode!==host)host.append(root);}else root.remove();
-    if(owned&&focus instanceof view.HTMLElement&&activeElement(root)!==focus){
-      const current=activeElement(host);
-      if(!current||current===document.body||!current.isConnected){
-        const target=old!==undefined?rows.get(old)?.node:undefined;
-        (target??(active===undefined?undefined:rows.get(active)?.node))?.focus({preventScroll:true});
-      }
+    if(owned && focusIsLost(root)){
+      const target=old!==undefined?rows.get(old)?.node:undefined;
+      restoring=target??(active===undefined?undefined:rows.get(active)?.node);
+      try { restoring?.focus({preventScroll:true}); }
+      finally { restoring=undefined; }
     }
   }
   function setValue(next:string|undefined){if(!disposed){value=next;render();}}
@@ -155,12 +156,12 @@ export function mountExpandingGallery(host:HTMLElement,initial:NativeExpandingGa
   }
   function rowFor(event:Event){const target=event.target;return target instanceof view.Element?nodes.get(target.closest('.palm-ui-expanding-gallery__panel')??target):undefined;}
   function hover(event:PointerEvent){const row=rowFor(event);if(row&&imagePreviewPointer(event)&&(!event.relatedTarget||!(event.relatedTarget instanceof view.Node)||!row.node.contains(event.relatedTarget)))activate(row);}
-  function focusIn(event:FocusEvent){const row=rowFor(event);if(row)activate(row);}
+  function focusIn(event:FocusEvent){const row=rowFor(event);if(row&&row.node!==restoring)activate(row);}
   function click(event:MouseEvent){const row=rowFor(event);if(row&&!event.defaultPrevented)activate(row);}
   function keydown(event:KeyboardEvent){
     if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
     const row=rowFor(event);if(!row)return;
-    const next=galleryFocusIndex(event.key,options.items.findIndex(item=>item.id===row.item.id),options.items.length);
+    const next=galleryFocusIndex(event.key,options.items.findIndex(item=>item.id===row.item.id),options.items.length,view.getComputedStyle(group));
     if(next===undefined)return;event.preventDefault();const item=options.items[next];if(item)rows.get(item.id)?.node.focus();
   }
   function destroy(){if(disposed)return;disposed=true;group.removeEventListener('pointerover',hover);group.removeEventListener('focusin',focusIn);group.removeEventListener('click',click);group.removeEventListener('keydown',keydown);root.remove();rows.clear();failed.clear();galleryHosts.delete(host);}

@@ -38,6 +38,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
   let source = resolveVideoSource(options.src, options.provider)
   let active = false
   let sourceRevision = 0
+  let playbackRevision = 0
   let pending = false
   let destroyed = false
   let unavailable = false
@@ -169,6 +170,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
   }
   function setActive(value: boolean) {
     if (destroyed) return
+    playbackRevision++
     if (!value || !source) {
       const restore = focusInsidePlayer()
       stopPlayer()
@@ -214,7 +216,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
     return binding
   }
   function activate(eventObject: MouseEvent) {
-    if (destroyed || eventObject.currentTarget !== trigger || !source || active) return
+    if (eventObject.defaultPrevented || destroyed || eventObject.currentTarget !== trigger || !source || active) return
     const button = trigger
     const revision = sourceRevision
     button?.focus({ preventScroll: true })
@@ -232,6 +234,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
   }
   function update(next: VideoEmbedOptions) {
     if (destroyed) return
+    const revision = ++playbackRevision
     const nextSource = resolveVideoSource(next.src, next.provider)
     const changed = nextSource?.src !== source?.src || nextSource?.provider !== source?.provider
       || (next.mode ?? 'native') !== (options.mode ?? 'native')
@@ -249,7 +252,8 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
     }
     syncPresentation()
     if (restore && focusIsLost(host)) trigger?.focus({ preventScroll: true })
-    if (next.active !== undefined) setActive(next.active)
+    // A cover focus listener can issue a newer update or setActive synchronously.
+    if (revision === playbackRevision && next.active !== undefined) setActive(next.active)
   }
   syncPresentation()
   if (initial.active) setActive(true)

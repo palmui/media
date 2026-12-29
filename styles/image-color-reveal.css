@@ -2,9 +2,9 @@
   --palm-ui-image-color-reveal-duration: var(--palm-motion-duration-emphasis);
   --palm-ui-image-color-reveal-caption-duration: var(--palm-motion-duration-normal);
   position: relative;
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   inline-size: 100%;
-  aspect-ratio: var(--palm-ui-image-color-reveal-aspect, 2 / 3);
   padding: 0;
   border: 0;
   border-radius: var(--palm-radius-control);
@@ -15,16 +15,26 @@
   cursor: pointer;
 }
 
+/* The preferred ratio establishes a minimum. A longer caption may grow the row. */
+.palm-ui-image-color-reveal::before {
+  content: '';
+  grid-area: 1 / 1;
+  inline-size: 100%;
+  aspect-ratio: var(--palm-ui-image-color-reveal-aspect, 2 / 3);
+}
+
 .palm-ui-image-color-reveal:focus-visible {
   outline: 2px solid var(--palm-color-focus);
   outline-offset: 2px;
 }
 
 .palm-ui-image-color-reveal__frame {
-  position: absolute;
+  grid-area: 1 / 1;
+  position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  inset: 0;
+  min-block-size: min-content;
   overflow: hidden;
   border-radius: inherit;
   background: var(--palm-color-bg-surface-raised);
@@ -49,12 +59,12 @@
   transition: clip-path var(--palm-ui-image-color-reveal-duration) var(--palm-motion-easing-standard);
 }
 
+/* The caption participates in sizing when a landscape ratio leaves too little room. */
 .palm-ui-image-color-reveal__caption {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  padding: var(--palm-space-2) var(--palm-space-3) var(--palm-space-3);
-  text-shadow: 0 1px 3px var(--palm-color-bg-backdrop), 0 1px 5px var(--palm-color-bg-backdrop);
+  position: relative;
+  place-self: end stretch;
+  padding: var(--palm-space-3);
+  background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 62%) var(--palm-space-3), rgb(0 0 0 / 72%));
   opacity: var(--palm-ui-image-color-reveal-caption-opacity, 0);
   transform: translateY(var(--palm-ui-image-color-reveal-caption-offset, var(--palm-space-2)));
   transition: opacity var(--palm-ui-image-color-reveal-caption-duration), transform var(--palm-ui-image-color-reveal-caption-duration) var(--palm-motion-easing-standard);
@@ -82,9 +92,16 @@
   font-size: var(--palm-font-size-xs);
 }
 
-.palm-ui-image-color-reveal__fallback { color: var(--palm-color-text-muted); }
+@media (forced-colors: active) {
+  .palm-ui-image-color-reveal__caption { background: Canvas; color: CanvasText; }
+}
+
+.palm-ui-image-color-reveal__fallback {
+  position: absolute;
+  color: var(--palm-color-text-muted);
+}
 .palm-ui-image-color-reveal[data-fallback] .palm-ui-image-color-reveal__caption {
-  inset-block-end: var(--palm-ui-image-color-reveal-rest-inset, 6%);
+  margin-block-end: var(--palm-ui-image-color-reveal-rest-inset, 6%);
   opacity: 1;
   transform: none;
 }

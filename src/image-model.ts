@@ -46,7 +46,16 @@ export function validateGalleryItems(items:readonly ExpandingGalleryItem[]):void
 export function expandedGalleryId(items:readonly ExpandingGalleryItem[],value:string|undefined):string|undefined {
   return items.find(item=>item.id===value)?.id??items[0]?.id;
 }
-export function galleryFocusIndex(key:string,index:number,count:number):number|undefined {
+export function galleryFocusIndex(key:string,index:number,count:number,layout?:{direction:string;flexDirection:string}):number|undefined {
   if(!Number.isInteger(index)||index<0||index>=count||!Number.isInteger(count)||count<=0)return;
-  switch(key){case 'ArrowRight':case 'ArrowDown':return (index+1)%count;case 'ArrowLeft':case 'ArrowUp':return (index+count-1)%count;case 'Home':return 0;case 'End':return count-1;}
+  // Narrow horizontal galleries stack vertically via a container query.
+  const reverse=layout?.flexDirection==='row' && layout.direction==='rtl';
+  switch(key){
+    case 'ArrowRight':return (index+(reverse?count-1:1))%count;
+    case 'ArrowLeft':return (index+(reverse?1:count-1))%count;
+    case 'ArrowDown':return (index+1)%count;
+    case 'ArrowUp':return (index+count-1)%count;
+    case 'Home':return 0;
+    case 'End':return count-1;
+  }
 }

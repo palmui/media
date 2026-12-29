@@ -102,8 +102,8 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
     button.dataset.mediaAction = name
     if (accessibleLabel) button.setAttribute('aria-label', accessibleLabel)
     describe(button, includeTitle)
-    button.addEventListener('click', () => {
-      if (destroyed || !root.contains(button) || !model.source) return
+    button.addEventListener('click', event => {
+      if (event.defaultPrevented || destroyed || !root.contains(button) || !model.source) return
       button.focus({ preventScroll: true })
       play()
     })
@@ -298,7 +298,7 @@ export function mountVideoCard(host: HTMLElement, initial: VideoCardOptions): Vi
     contentKey = key
   }
   function primaryAction() {
-    return root.querySelector<HTMLElement>('[data-media-action], .palm-ui-video-embed__play:not([inert])') ?? root
+    return root.querySelector<HTMLElement>('[data-media-action], button.palm-ui-video-embed__play:not([inert])') ?? root
   }
 
   function render() {

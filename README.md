@@ -8,6 +8,10 @@ Source-package documentation for 0.1.0; registry availability is not assumed. Ob
 
 Use a CSS-aware bundler for Plyr mode. Add `@palmui/modal/styles.css` for modal video playback and the independent Audio engine/styles for audio views.
 
+Native consumers support Node 20.19 and later. Plyr 3.8.5 is an optional dependency and an optional peer so npm can omit it on unsupported engines and Vite can resolve a native-only build. To use the built-in Plyr integration, build on Node `^22.18.0 || >=24.11.0` with optional dependencies enabled. With Plyr absent, a rejected lazy import falls back to native playback. The `loadPlyr` adapter contract describes only the constructor, instance methods and SDK loader used by Media.
+
+[Plyr 3.x](https://github.com/sampotts/plyr/security) receives security updates only. Track its replacement before January 2028 (MEDIA-011). A successor needs equivalent opt-in provider loading, native fallback, focus handling and disposal across files, Vimeo and YouTube.
+
 ```ts
 import '@palmui/tokens/palm.css';
 import '@palmui/styles/index.css';
@@ -85,7 +89,7 @@ Supports seven card variants, vertical/horizontal layouts and inline/dialog play
 
 ### Audio player
 
-The audio adapter uses the independent [Audio](https://github.com/Shelamkoff/audio) engine. Install that package separately; import its view and stylesheet first. Palm UI supplies design tokens, not another playback or waveform implementation.
+The audio adapter uses the independent [Audio](https://github.com/Shelamkoff/audio) engine. Install it separately and import its view and stylesheet first. Media CI tests [revision f61067f](https://github.com/Shelamkoff/audio/tree/f61067fb9383dd2b0166c9e0db1396ffee2a7792), including duration and seeking when muting immediately after construction in the browser fixture.
 
 ```ts
 import { createAudioPlayer, Playlist } from '@shelamkoff/audio'
@@ -102,7 +106,7 @@ binding.destroy()
 player.destroy()
 ```
 
-The binding owns only the mounted view. The consumer owns the player, optional waveform binding and any object URLs. Multiple views can use one player. The CSS adapter maps public audio variables to Palm tokens; independent Audio instances are not affected.
+The binding owns only the mounted view. The consumer owns the player, optional waveform binding and any object URLs. Multiple views can use one player. The CSS adapter maps public audio variables to Palm tokens and aligns the waveform with the progress rail, so loading peaks during a scrub preserves the target time. These styles are scoped to the Palm holder.
 
 ## Component guides
 

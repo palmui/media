@@ -124,6 +124,7 @@ test('failed thumbnail stays hidden until its URL changes; destroyed card is ine
   await page.evaluate(()=>card.update({...opts,thumbnail:'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%229%22/%3E'}))
   const image=page.locator(cardSelector+' img')
   await expect(image).toHaveCount(1)
+  await expect.poll(()=>image.evaluate(el=>[el.complete,el.naturalWidth,el.naturalHeight])).toEqual([true,16,9])
   expect(await image.evaluate(async el=>{await el.decode();return [el.naturalWidth,el.naturalHeight]})).toEqual([16,9])
   const original=await image.elementHandle()
   try{

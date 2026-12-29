@@ -43,3 +43,17 @@ test('image labels, pointer modality and gallery identity retain their independe
  assert.throws(()=>validateGalleryItems([items[0],items[0]]),/duplicate gallery item ID/);
  assert.throws(()=>validateGalleryItems([{id:1,title:'Invalid'}]),TypeError);
 });
+
+test('only horizontal RTL rows reverse the physical direction of the arrow keys', () => {
+  for (const direction of ['ltr', 'rtl']) {
+    for (const flexDirection of ['row', 'column']) {
+      const layout = { direction, flexDirection };
+      const move = key => galleryFocusIndex(key, 0, 3, layout);
+      const reversed = direction === 'rtl' && flexDirection === 'row';
+      assert.equal(move('ArrowRight'), reversed ? 2 : 1);
+      assert.equal(move('ArrowLeft'), reversed ? 1 : 2);
+      assert.equal(move('ArrowUp'), 2);
+      assert.equal(move('ArrowDown'), 1);
+    }
+  }
+});

@@ -34,3 +34,17 @@
 
 /* Palm themes, not the operating-system preference, govern native controls. */
 .palm-ui-audio-player .audio-player { color-scheme: inherit; }
+
+/* A late waveform must use the same pointer coordinates as the progress rail. */
+.palm-ui-audio-player .audio-player__waveform {
+  inset-inline: min(calc(var(--audio-progress-thumb-size, 14px) / 2), 49%);
+}
+
+.palm-ui-audio-player .audio-player__list-heading { overflow-wrap: anywhere; }
+
+@media (forced-colors: active) {
+  .palm-ui-audio-player .audio-player__button--primary:focus-visible,
+  .palm-ui-audio-player .audio-player__track[aria-current="true"]:focus-visible {
+    outline-color: HighlightText;
+  }
+}

@@ -5,7 +5,7 @@
 <div id="first"><span id="keep">Caller content</span></div>
 <div id="second" class="palm-ui-audio-player"></div>
 <script type="module">
-import { Playlist, createAudioPlayer } from '@shelamkoff/audio';
+import { Playlist, createAudioPlayer, bindAudioWaveforms, loadAudioWaveform } from '@shelamkoff/audio';
 import { mountAudioPlayer } from '@shelamkoff/audio/view';
 import '@shelamkoff/audio/styles.css';
 import '@palmui/tokens/palm.css';
@@ -26,14 +26,27 @@ data.setUint16(32, 2, true); data.setUint16(34, 16, true);
 ascii(36, 'data'); data.setUint32(40, frames * 2, true);
 for (let i = 0; i < frames; i++) data.setInt16(44 + i * 2, Math.round(2000 * Math.sin(2 * Math.PI * 220 * i / rate)), true);
 const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
-const player = createAudioPlayer({ playlist: new Playlist([{ id: 'one', src: url, title: 'Fixture recording' }]) });
+const scenario = new URLSearchParams(location.search);
+const tracks = [{ id: 'one', src: url, title: 'Fixture recording' }];
+if (scenario.has('list')) tracks.push({ id: 'two', src: url, title: 'Second recording' });
+const player = createAudioPlayer({ playlist: new Playlist(tracks) });
 player.setMuted(true);
 const first = document.querySelector('#first'), second = document.querySelector('#second');
-let a = mountPalmAudioPlayer(first, player, mountAudioPlayer, { layout: 'playlist', timeline: 'progress' });
+let a = mountPalmAudioPlayer(first, player, mountAudioPlayer, {
+  layout: 'playlist', timeline: scenario.has('peaks') ? 'waveform' : 'progress',
+  labels: { playlist: scenario.get('list') || 'Playlist' },
+});
 const b = mountPalmAudioPlayer(second, player, mountAudioPlayer, { layout: 'compact', timeline: 'progress' });
 let disposed = false;
 window.api = {
   player,
+  async deferPeaks() {
+    const peaks = await loadAudioWaveform(url, { bins: 64, mode: 'pcm-wav' });
+    let publish;
+    const pending = new Promise(resolve => { publish = resolve; });
+    bindAudioWaveforms(player, { load: () => pending });
+    this.publish = () => publish(peaks);
+  },
   destroyFirst() { a.destroy(); },
   destroySecond() { b.destroy(); },
   remountFirst() { a = mountPalmAudioPlayer(first, player, mountAudioPlayer, { layout: 'standard', timeline: 'progress' }); },

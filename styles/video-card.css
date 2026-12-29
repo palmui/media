@@ -25,7 +25,6 @@
 .palm-ui-video-card[data-actionable] { cursor: pointer; }
 .palm-ui-video-card[data-actionable]:hover:not([data-variant='filled'], [data-variant='overlay'], [data-variant='poster'], [data-variant='publication']) { background: var(--palm-color-bg-surface-hover); }
 .palm-ui-video-card:focus-visible,
-.palm-ui-video-card__trigger:focus-visible,
 .palm-ui-video-card:has(.palm-ui-video-card__tile-icon:focus-visible) {
   outline: var(--palm-control-border-width) solid var(--palm-color-focus);
   outline-offset: calc(-1 * var(--palm-control-border-width));
@@ -61,6 +60,24 @@
   background: transparent;
   cursor: pointer;
 }
+
+/* Two contrasting rings stay visible over arbitrary thumbnail pixels. */
+.palm-ui-video-card__trigger:focus-visible,
+.palm-ui-video-card .palm-ui-video-embed__play:focus-visible { outline: none; }
+
+.palm-ui-video-card__trigger:focus-visible::after,
+.palm-ui-video-card .palm-ui-video-embed__play:focus-visible::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  forced-color-adjust: none;
+  box-shadow: inset 0 0 0 2px var(--palm-color-tone-white-fill), inset 0 0 0 4px black;
+}
+
+.palm-ui-video-card[data-variant='embed'] .palm-ui-video-embed__play:focus-visible::after { inset: -6px; }
 
 .palm-ui-video-card__trigger:hover .palm-ui-video-card__play { background: var(--palm-color-bg-surface-hover); }
 
@@ -206,6 +223,7 @@ button.palm-ui-video-card__tile-icon::after {
 }
 
 .palm-ui-video-card[data-variant='feature'] {
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'details' 'cover';
   gap: var(--palm-space-3);
 }
@@ -213,10 +231,14 @@ button.palm-ui-video-card__tile-icon::after {
 .palm-ui-video-card[data-variant='feature'] .palm-ui-video-card__content { display: contents; }
 .palm-ui-video-card[data-variant='feature'] .palm-ui-video-card__text { grid-area: details; }
 .palm-ui-video-card[data-variant='feature'] .palm-ui-video-card__media { grid-area: cover; }
-.palm-ui-video-card[data-variant='feature'] .palm-ui-video-card__actions { grid-area: action; }
+.palm-ui-video-card[data-variant='feature'] .palm-ui-video-card__actions { grid-area: action; min-inline-size: 0; }
 .palm-ui-video-card[data-variant='feature'] .palm-ui-video-card__watch {
   inline-size: 100%;
   padding-inline: var(--palm-space-2);
+  min-inline-size: 0;
+  padding-block: var(--palm-space-1);
+  white-space: normal;
+  overflow-wrap: anywhere;
   border-color: transparent;
 }
 .palm-ui-video-card[data-variant='feature'][data-layout='horizontal']:not([data-playing]) {
@@ -369,6 +391,44 @@ button.palm-ui-video-card__trigger:hover .palm-ui-video-card__poster-watch { bac
 }
 .palm-ui-video-card__overlay-watch > svg { flex-shrink: 0; }
 button.palm-ui-video-card__trigger:hover .palm-ui-video-card__overlay-watch { background: var(--palm-color-bg-surface-raised); }
+
+/* Allow narrow covers to grow with translated actions. Keep the whole cover clickable. */
+@container palm-ui-video-card (inline-size < 16rem) {
+  .palm-ui-video-card:is([data-variant='poster'], [data-variant='overlay']) .palm-ui-video-card__thumbnail {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    aspect-ratio: auto;
+    min-block-size: 56.25cqi;
+  }
+  .palm-ui-video-card[data-variant='poster'] .palm-ui-video-card__thumbnail { min-block-size: 140cqi; }
+  .palm-ui-video-card:is([data-variant='poster'], [data-variant='overlay']) .palm-ui-video-card__trigger {
+    position: static;
+    grid-area: 2 / 1;
+    place-self: stretch;
+    min-inline-size: 0;
+  }
+  .palm-ui-video-card:is([data-variant='poster'], [data-variant='overlay']) button.palm-ui-video-card__trigger::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .palm-ui-video-card__poster-watch {
+    box-sizing: border-box;
+    margin: var(--palm-space-1);
+    padding: var(--palm-space-1) var(--palm-space-2);
+    max-inline-size: calc(100% - 2 * var(--palm-space-1));
+  }
+  .palm-ui-video-card[data-variant='poster'] .palm-ui-video-card__duration {
+    position: relative;
+    grid-area: 1 / 1;
+    justify-self: end;
+    inset: auto;
+    margin: var(--palm-space-1);
+    padding-inline: var(--palm-space-1);
+  }
+  .palm-ui-video-card[data-variant='overlay'] > .palm-ui-video-card__content { grid-template-columns: minmax(0, 1fr); }
+  .palm-ui-video-card__cover-time { white-space: normal; }
+}
 
 @media (max-width: 680px) {
   .palm-ui-video-card__dialog .palm-ui-dialog__body { padding: var(--palm-space-3); }

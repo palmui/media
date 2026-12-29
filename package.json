@@ -69,7 +69,11 @@
   },
   "peerDependencies": {
     "@palmui/tokens": "^0.1.0",
-    "@palmui/styles": "^0.1.0"
+    "@palmui/styles": "^0.1.0",
+    "plyr": "3.8.5"
+  },
+  "peerDependenciesMeta": {
+    "plyr": { "optional": true }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -88,8 +92,10 @@
     "v8-to-istanbul": "9.3.0",
     "istanbul-lib-coverage": "3.2.2"
   },
+  "optionalDependencies": {
+    "plyr": "3.8.5"
+  },
   "dependencies": {
-    "plyr": "3.8.5",
     "@palmui/modal": "^0.1.0"
   }
 }

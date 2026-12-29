@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: Shelamkoff/audio
-          ref: 72b4887f51ba0997c51c1bfc1ff0784fbbbab1ac
+          ref: f61067fb9383dd2b0166c9e0db1396ffee2a7792
           path: .dependencies/audio
           persist-credentials: false
       - run: |
@@ -67,3 +67,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - run: npm pack --pack-destination "$RUNNER_TEMP"
+      - name: Check strict installation, declarations and bundling on Node 24
+        run: node scripts/check-packed-consumer.mjs "$RUNNER_TEMP"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '20.19.0'
+      - name: Check the native consumer at the advertised Node floor
+        run: node scripts/check-packed-consumer.mjs "$RUNNER_TEMP"
