@@ -12,10 +12,11 @@ writeFileSync(join(cwd, 'package.json'), JSON.stringify({ private: true, type: '
 const packs = ['core', 'tokens', 'styles', 'modal', 'media'].map(name => join(archives, 'palmui-' + name + '-0.1.0.tgz'))
 execFileSync('npm', ['install', '--engine-strict', '--strict-peer-deps', '--ignore-scripts', '--no-fund', '--no-audit', ...packs], options)
 
-const installed = join(cwd, 'node_modules/@palmui/media/dist')
-const player = import.meta.resolve('plyr')
-assert.deepEqual(readFileSync(join(installed, 'plyr.svg')), readFileSync(new URL('plyr.svg', player)))
-assert.deepEqual(readFileSync(join(installed, 'plyr-LICENSE.md')), readFileSync(new URL('../LICENSE.md', player)))
+const media = JSON.parse(readFileSync(join(cwd, 'node_modules/@palmui/media/package.json'), 'utf8'))
+for (const name of ['@videojs/html', '@videojs/vimeo-video', '@videojs/youtube-video']) {
+  const installed = JSON.parse(readFileSync(join(cwd, 'node_modules', name, 'package.json'), 'utf8'))
+  assert.equal(installed.version, media.optionalDependencies[name])
+}
 
 const entry = `
 import { mountImageColorReveal } from '@palmui/media'

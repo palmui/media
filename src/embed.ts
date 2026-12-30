@@ -185,7 +185,7 @@ export function mountVideoEmbed(host: HTMLElement, initial: VideoEmbedOptions): 
     if (destroyed || !source || active) return
     unavailable = false
     active = true
-    pending = (options.mode ?? 'native') === 'plyr'
+    pending = (options.mode ?? 'native') !== 'native'
     const hadFocus = trigger !== undefined && localActiveElement(host) === trigger
     playback = node('div', '__playback')
     frame.prepend(playback)

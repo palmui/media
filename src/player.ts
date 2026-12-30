@@ -1,19 +1,19 @@
-import type Plyr from 'plyr'
 import { createNativeVideoPlayer } from './native.js'
 import { resolveVideoSource, type VideoSource } from './source.js'
 import type { VideoEmbedMode, VideoEmbedRatio } from './types.js'
+import type { EnhancedPlayer } from './enhanced-player.js'
 
-export type VideoPlayerResult = 'native' | 'plyr' | 'disposed' | 'unavailable'
+export type VideoPlayerResult = 'native' | 'enhanced' | 'plyr' | 'disposed' | 'unavailable'
 function plyrOptions(title: string, ratio: VideoEmbedRatio) {
   return {
     title, ratio, autoplay: true, autopause: false,
     controls: ['play-large', 'play', 'progress', 'current-time', 'mute', 'volume', 'captions', 'fullscreen'],
     youtube: { noCookie: true },
     vimeo: { referrerPolicy: 'strict-origin-when-cross-origin' },
-  } satisfies Plyr.Options & { title: string }
+  }
 }
 
-/** Structural boundary so native-only consumers do not need the optional package's declarations. */
+/** Legacy runtime boundary for consumers that explicitly supply a Plyr adapter. */
 export interface PlyrRuntime {
   readonly Plyr: new (target: HTMLElement, config: ReturnType<typeof plyrOptions>) => {
     ratio?: string
@@ -28,7 +28,7 @@ export interface VideoPlayerOptions {
   readonly title: string
   readonly mode?: VideoEmbedMode
   readonly ratio?: VideoEmbedRatio
-  /** Optional runtime injection for bundlers and deterministic integration tests. */
+  /** @deprecated Injects a legacy runtime when mode is 'plyr'. */
   readonly loadPlyr?: () => Promise<PlyrRuntime>
   readonly startupTimeoutMs?: number
 }
@@ -55,10 +55,11 @@ export function mountVideoPlayer(host: HTMLElement, options: VideoPlayerOptions)
   const timeout = options.startupTimeoutMs ?? 8000
   if (!Number.isFinite(timeout) || timeout <= 0 || timeout > 2147483647) throw new RangeError('Invalid player startup timeout')
   scope.setAttribute('aria-label', title)
-  scope.inert = mode === 'plyr'
+  scope.inert = mode !== 'native'
   host.append(scope)
   const abort = new AbortController()
   let player: InstanceType<PlyrRuntime['Plyr']> | undefined
+  let enhanced: EnhancedPlayer | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
   let result: VideoPlayerResult | undefined
@@ -79,6 +80,8 @@ export function mountVideoPlayer(host: HTMLElement, options: VideoPlayerOptions)
     const videos = Array.from(scope.querySelectorAll('video'))
     const previous = player
     player = undefined
+    enhanced?.destroy()
+    enhanced = undefined
     try { previous?.destroy() }
     catch { /* The owned subtree is still released below. */ }
     for (const video of videos) {
@@ -95,6 +98,7 @@ export function mountVideoPlayer(host: HTMLElement, options: VideoPlayerOptions)
     scope.setAttribute('aria-label', title)
     scope.querySelector('iframe')?.setAttribute('title', title)
     scope.querySelector('video')?.setAttribute('aria-label', title)
+    enhanced?.setTitle(title)
   }
   function showNative() {
     if (disposed || result !== undefined) return
@@ -105,12 +109,12 @@ export function mountVideoPlayer(host: HTMLElement, options: VideoPlayerOptions)
     } catch { settle('unavailable') }
   }
 
-  async function startPlyr() {
+  async function startPlyr(loadPlyr: () => Promise<PlyrRuntime>) {
     try {
       // A caller-supplied runtime loader need not settle after teardown or
       // fallback. Retire this startup task when the binding has settled.
       const runtime = await Promise.race([
-        (options.loadPlyr ?? (() => import('./plyr-runtime.js')))(),
+        loadPlyr(),
         ready.then(() => undefined),
       ])
       if (!runtime || disposed || result !== undefined) return
@@ -148,13 +152,34 @@ export function mountVideoPlayer(host: HTMLElement, options: VideoPlayerOptions)
     }
   }
 
+  async function startEnhanced() {
+    try {
+      const { prepareEnhancedPlayer } = await import('./enhanced-player.js')
+      if (disposed || result !== undefined) return
+      const mount = await prepareEnhancedPlayer(document, source!)
+      if (disposed || result !== undefined) return
+      if (!mount) { showNative(); return }
+      const instance = mount(scope, title, ratio)
+      enhanced = instance
+      if (disposed || result !== undefined) { clearPlayer(); return }
+      const played = await instance.ready
+      if (disposed || result !== undefined || enhanced !== instance) return
+      if (played) settle(mode === 'plyr' ? 'plyr' : 'enhanced')
+      else showNative()
+    } catch {
+      if (!disposed && result === undefined) showNative()
+    }
+  }
+
   if (mode === 'native') showNative()
   else {
     timer = setTimeout(() => {
       if (player) settle('plyr')
+      else if (enhanced?.available) settle(mode === 'plyr' ? 'plyr' : 'enhanced')
       else showNative()
     }, timeout)
-    void startPlyr()
+    if (mode === 'plyr' && options.loadPlyr) void startPlyr(options.loadPlyr)
+    else void startEnhanced()
   }
 
   return {
@@ -165,9 +190,11 @@ export function mountVideoPlayer(host: HTMLElement, options: VideoPlayerOptions)
       if (disposed) return
       ratio = value
       if (player) player.ratio = value
+      enhanced?.setRatio(value)
     },
     focus() {
       if (disposed || scope.inert) return
+      if (enhanced?.focus()) return
       const target = scope.querySelector<HTMLElement>('.plyr__controls button[data-plyr="play"]')
         ?? scope.querySelector<HTMLElement>('iframe, video') ?? scope
       target.focus({ preventScroll: true })

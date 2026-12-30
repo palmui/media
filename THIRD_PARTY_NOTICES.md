@@ -1,6 +1,6 @@
 # Third-party notices
 
-Play, loader, movie, clock, eye and close glyph geometry from [Tabler Icons v3.51.0](https://github.com/tabler/tabler-icons/tree/v3.51.0). The lazy player integration uses the separately installed [Plyr](https://github.com/sampotts/plyr) package and its own license. The build includes its unmodified control icon sprite in `dist/plyr.svg` and the accompanying MIT license in `dist/plyr-LICENSE.md` (Copyright © 2017 Sam Potts).
+Play, loader, movie, clock, eye and close glyph geometry from [Tabler Icons v3.51.0](https://github.com/tabler/tabler-icons/tree/v3.51.0). The enhanced player lazily imports the separately installed [Video.js](https://github.com/videojs/video.js) HTML and provider adapters under Apache-2.0.
 
 The image fallback photo-off SVG also uses Tabler Icons v3.51.0, Copyright (c) Paweł Kuna, MIT. Source: https://github.com/tabler/tabler-icons/blob/v3.51.0/icons/outline/photo-off.svg .
 

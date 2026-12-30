@@ -160,6 +160,14 @@
   border: 0;
 }
 
+.palm-ui-video-embed__player > video-player,
+.palm-ui-video-embed__player video-neutral-skin {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  --media-accent-color: var(--palm-color-accent-default);
+}
+
 .palm-ui-video-embed__player video { object-fit: contain; }
 .palm-ui-video-embed__player .plyr { --plyr-video-background: var(--palm-color-bg-surface-inset); }
 

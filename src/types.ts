@@ -1,5 +1,5 @@
 export type VideoEmbedProvider = 'youtube' | 'vimeo' | 'file'
-export type VideoEmbedMode = 'native' | 'plyr'
+export type VideoEmbedMode = 'native' | 'enhanced' | 'plyr'
 export type VideoEmbedRatio = '16:9' | '4:3' | '1:1' | '9:16'
 
 export interface VideoEmbedProps {

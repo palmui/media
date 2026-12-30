@@ -70,13 +70,17 @@
   "peerDependencies": {
     "@palmui/tokens": "^0.1.0",
     "@palmui/styles": "^0.1.0",
-    "plyr": "3.8.5"
+    "@videojs/html": "10.10.0",
+    "@videojs/vimeo-video": "10.10.0",
+    "@videojs/youtube-video": "10.10.0"
   },
   "peerDependenciesMeta": {
-    "plyr": { "optional": true }
+    "@videojs/html": { "optional": true },
+    "@videojs/vimeo-video": { "optional": true },
+    "@videojs/youtube-video": { "optional": true }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/copy-plyr-assets.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/copy-videojs-elements.mjs",
     "test": "npm run build && node --test tests/*.test.mjs",
     "test:coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include=\"dist/*.js\" --test-coverage-include=\"dist/**/*.js\" tests/*.test.mjs",
     "prepack": "npm run build",
@@ -93,7 +97,9 @@
     "istanbul-lib-coverage": "3.2.2"
   },
   "optionalDependencies": {
-    "plyr": "3.8.5"
+    "@videojs/html": "10.10.0",
+    "@videojs/vimeo-video": "10.10.0",
+    "@videojs/youtube-video": "10.10.0"
   },
   "dependencies": {
     "@palmui/modal": "^0.1.0"

@@ -132,40 +132,101 @@ test('SDK requests deduplicate; aborting one consumer preserves the other', asyn
   expect(requests).toBe(1)
 })
 
-test('actual Plyr module loads lazily for native files', async ({page}) => {
+test('enhanced playback loads lazily and falls back when a file fails', async ({page}) => {
   await page.evaluate(() => {
-    window.embed = media.mountVideoEmbed(host,{src:'/preview.mp4',title:'Plyr file',mode:'plyr'})
+    window.embed = media.mountVideoEmbed(host,{src:'/preview.mp4',title:'Enhanced file',mode:'enhanced'})
   })
-  await expect(page.locator('.plyr')).toHaveCount(0)
-  await page.getByRole('button',{name:'Play video: Plyr file'}).click()
-  await expect(page.locator('.plyr')).toHaveCount(1,{timeout:10000})
+  const file = page.waitForRequest(request => request.url().endsWith('/preview.mp4'))
+  await expect(page.locator('video-player,video')).toHaveCount(0)
+  expect(await page.evaluate(() => Boolean(customElements.get('video-player')))).toBe(false)
+  await page.getByRole('button',{name:'Play video: Enhanced file'}).press('Enter')
+  await file
+  await expect(page.locator('.palm-ui-video-embed__player > video[controls]')).toBeFocused({timeout:15000})
+  await expect(page.locator('video-player')).toHaveCount(0)
   await page.evaluate(() => embed.destroy())
-  await expect(page.locator('.plyr')).toHaveCount(0)
+  await expect(page.locator('video')).toHaveCount(0)
   await expect(page.locator('#unrelated')).toBeVisible()
 })
 
-test('a local file gets working Plyr control icons with external requests blocked', async ({page}) => {
-  const external = [], errors = [], sprites = []
+test('local enhanced controls render with external requests blocked', async ({page}) => {
+  const external = [], errors = []
   page.on('pageerror', error => errors.push(error.message))
-  page.on('request', request => { if (request.url().endsWith('.svg')) sprites.push(request.url()) })
-  await page.route('https://**', route => {
+  await page.route(/^https:\/\//, route => {
     external.push(route.request().url())
     return route.abort()
   })
-  // Keep the file pending while checking the controls, independent of codec support.
-  await page.route('**/preview.mp4', () => {})
-  await page.evaluate(() => {
-    window.embed = media.mountVideoEmbed(host,{src:'/preview.mp4',title:'Plyr file',mode:'plyr'})
+  const clip = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 160
+    canvas.height = 90
+    const context = canvas.getContext('2d')
+    const stream = canvas.captureStream(20)
+    const recorder = new MediaRecorder(stream)
+    const chunks = []
+    recorder.ondataavailable = event => chunks.push(event.data)
+    const recorded = new Promise(resolve => { recorder.onstop = resolve })
+    recorder.start()
+    const frames = setInterval(() => {
+      context.fillStyle = context.fillStyle === '#808080' ? '#404040' : '#808080'
+      context.fillRect(0, 0, canvas.width, canvas.height)
+    }, 50)
+    await new Promise(resolve => setTimeout(resolve, 800))
+    clearInterval(frames)
+    recorder.stop()
+    await recorded
+    stream.getTracks().forEach(track => track.stop())
+    return URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }))
   })
-  await expect(page.locator('.plyr')).toHaveCount(0)
-  expect(sprites).toEqual([])
-  await page.getByRole('button',{name:'Play video: Plyr file'}).click()
-  await expect(page.locator('.plyr')).toHaveCount(1,{timeout:10000})
-  const icon = page.locator('.plyr__controls [data-plyr="play"] svg:visible use').first()
+  await page.evaluate(url => {
+    window.embed = media.mountVideoEmbed(host,{src:url,title:'Enhanced file',provider:'file',mode:'enhanced'})
+  }, clip)
+  await expect(page.locator('video-player')).toHaveCount(0)
+  await page.getByRole('button',{name:'Play video: Enhanced file'}).click()
+  await expect(page.locator('video-player video')).toHaveAttribute('aria-label','Enhanced file',{timeout:15000})
+  const video = page.locator('video-player video')
+  await expect.poll(() => video.evaluate(element => element.currentTime), {timeout: 10000}).toBeGreaterThan(0)
+  const icon = page.locator('video-neutral-skin media-play-button svg:visible').first()
   await expect.poll(() => icon.evaluate(el => el.getBBox().width)).toBeGreaterThan(0)
   expect(external).toEqual([])
   expect(errors).toEqual([])
-  await page.evaluate(() => embed.destroy())
-  await expect(page.locator('.plyr')).toHaveCount(0)
+  await page.evaluate(url => { embed.destroy(); URL.revokeObjectURL(url) }, clip)
+  await expect(page.locator('video-player')).toHaveCount(0)
   await expect(page.locator('#unrelated')).toBeVisible()
 })
+
+for (const fixture of [
+  { src:'https://youtu.be/jNQXAC9IVRw', origin:'https://www.youtube-nocookie.com', path:'/embed/jNQXAC9IVRw' },
+  { src:'https://vimeo.com/123456789/a1b2c3', origin:'https://player.vimeo.com', path:'/video/123456789', hash:'a1b2c3' },
+]) {
+  test('enhanced player preserves the provider URL and removes its frame for ' + fixture.origin, async ({page}) => {
+    const external = []
+    await page.route(/^https:\/\//, route => {
+      const url = new URL(route.request().url())
+      external.push(url)
+      if (url.pathname === '/iframe_api') {
+        // Keep the provider at handshaking so the test observes the owned iframe.
+        return route.fulfill({ contentType:'application/javascript', body:'window.YT = { ready: fn => fn(), Player: class { addEventListener() {} destroy() {} } }' })
+      }
+      return route.fulfill({ contentType:'text/html', body:'' })
+    })
+    await page.evaluate(({src}) => {
+      window.embed = media.mountVideoEmbed(host,{src,title:'Provider clip',poster:'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E',mode:'enhanced'})
+    }, fixture)
+    const trigger = page.getByRole('button',{name:'Play video: Provider clip'})
+    await expect(trigger).toBeVisible()
+    expect(external).toEqual([])
+    await trigger.press('Enter')
+    const player = page.locator('video-player')
+    await expect.poll(() => player.locator('iframe').evaluateAll(frames => frames.map(frame => {
+      if (!frame.getAttribute('src')) return null
+      const address = new URL(frame.src)
+      return { title:frame.title, referrer:frame.referrerPolicy, origin:address.origin, path:address.pathname, hash:address.searchParams.get('h') }
+    })),{timeout:15000}).toEqual([{
+      title:'Provider clip', referrer:'strict-origin-when-cross-origin', origin:fixture.origin, path:fixture.path, hash:fixture.hash??null,
+    }])
+    await page.evaluate(() => embed.destroy())
+    await expect(player).toHaveCount(0)
+    await expect(page.locator('iframe')).toHaveCount(0)
+    await expect(page.locator('#unrelated')).toBeVisible()
+  })
+}
